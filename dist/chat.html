@@ -96,13 +96,21 @@
   .msg { animation: msgIn .18s ease-out both; }
   footer:focus-within { border-color: rgba(130,160,255,.5); box-shadow: 0 12px 36px rgba(0,0,0,.4), 0 0 0 1px rgba(130,160,255,.22); }
   textarea:focus { background: rgba(255,255,255,.13); box-shadow: 0 0 0 2px rgba(130,160,255,.35); }
-  footer button { transition: transform .12s ease, filter .12s ease; }
+  footer button { transition: transform .12s ease, filter .12s ease, scale .12s ease, box-shadow .18s ease; }
   footer button:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
-  footer button:active:not(:disabled) { transform: translateY(0) scale(.97); }
+  footer button:active:not(:disabled) { transform: translateY(0); }
   #toBottom { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 7; pointer-events: auto; display: none;
     padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(16,24,48,.82);
     backdrop-filter: blur(10px); color: #cfe0ff; font-size: 12px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   #toBottom:hover { background: rgba(30,42,80,.9); color: #fff; }
+
+  /* ===== 按钮互动统一（hover / press / ripple） ===== */
+  button { position: relative; overflow: hidden; transition: scale .12s ease, filter .15s ease, box-shadow .18s ease, background-color .15s ease, border-color .15s ease; }
+  button:not(:disabled):hover { filter: brightness(1.1); box-shadow: 0 6px 18px rgba(0,0,0,.28); }
+  button:not(:disabled):active { scale: .95; }
+  button:focus-visible { outline: 2px solid rgba(160,170,255,.85); outline-offset: 2px; }
+  .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.35); transform: scale(0); pointer-events: none; animation: rip .5s ease-out forwards; }
+  @keyframes rip { to { transform: scale(1); opacity: 0; } }
 </style>
 </head>
 <body>
@@ -837,6 +845,23 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
 
 
 })();
+</script>
+<script>
+document.addEventListener("pointerdown", function (e) {
+  try {
+    var b = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!b || b.disabled) return;
+    var r = b.getBoundingClientRect();
+    var d = Math.max(r.width, r.height) * 1.8;
+    var s = document.createElement("span");
+    s.className = "ripple";
+    s.style.width = s.style.height = d + "px";
+    s.style.left = (e.clientX - r.left - d / 2) + "px";
+    s.style.top = (e.clientY - r.top - d / 2) + "px";
+    b.appendChild(s);
+    setTimeout(function () { try { s.remove(); } catch (x) {} }, 520);
+  } catch (x) {}
+}, true);
 </script>
 </body>
 </html>

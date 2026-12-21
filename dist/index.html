@@ -35,7 +35,11 @@
       display: block;
       background: transparent;
     }
-  </style>
+    /* 按钮 hover/press */
+  button { transition: scale .12s ease, filter .15s ease; }
+  button:hover { filter: brightness(1.12); }
+  button:active { scale: .95; }
+</style>
   <script>
     // 浏览器里跑（没有 Electron preload 桥）时，body 需要一层底色 ——
     // 桌面版窗口是 transparent，透明才能穿透点击；浏览器里透明就是一片白。
