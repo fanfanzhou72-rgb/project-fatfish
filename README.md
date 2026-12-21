@@ -52,4 +52,6 @@ build/       打包图标等资源
 
 ## 许可
 
-MIT，见 [LICENSE](./LICENSE)。第三方组件（pixi.js、pixi-live2d-display、Live2D Cubism Core、MediaPipe、React、memorysea client.js 等）遵循各自协议。
+**非商业使用许可**（见 [LICENSE](./LICENSE)）—— 可以免费学习、修改、非商业使用与分发，**禁止商业用途**，商业使用需联系作者授权。
+
+第三方组件（pixi.js、pixi-live2d-display、Live2D Cubism Core、MediaPipe、React、memorysea client.js 等）遵循各自协议。

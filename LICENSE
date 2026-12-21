@@ -1,21 +1,34 @@
-MIT License
+Project Fatfish · 非商业使用许可（Non-Commercial License）1.0
 
 Copyright (c) 2026 小虾仁
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+一、定义
+「本项目」指 Project Fatfish 的源代码、文档及相关资源。
+「商业用途」指以营利为目的的任何使用，包括但不限于：出售、出租、
+收费分发；把本项目或基于本项目的衍生作品用于商业产品或服务；
+通过本项目直接或间接获利（含广告变现、付费下载、付费安装、
+付费功能解锁等）。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+二、允许（免费）
+任何人可以在遵守本许可的前提下：
+  1. 免费获取、阅读、学习本项目的源代码；
+  2. 修改本项目，制作自己的衍生作品；
+  3. 在非商业用途下使用、复制、分发本项目或其衍生作品；
+  4. 在非商业用途下对外分享本项目的安装包或衍生作品（须保留本许可与署名）。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+三、禁止
+  1. 任何形式的商业用途；
+  2. 将本项目或衍生作品用于付费产品、商业服务或营利性活动；
+  3. 移除或修改本项目中的版权声明、署名与本许可声明；
+  4. 以暗示获得作者认可的方式为本项目背书。
+
+四、商业授权
+商业使用需事先获得作者书面授权（联系方式见仓库 README）。
+
+五、免责
+本项目按「现状」提供，不附带任何明示或暗示的担保；作者不对使用或无法使用本项目
+所造成的任何损失承担责任。
+
+六、第三方组件
+pixi.js、pixi-live2d-display、Live2D Cubism Core、MediaPipe、React 等第三方组件
+遵循其各自的开源协议，本许可不改变亦不替代第三方协议的适用范围。
