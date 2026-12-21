@@ -85,7 +85,11 @@
     "desktop-companion",
     "memory",
     "rag",
-    "tts"
+    "tts",
+    "dafeiyu",
+    "dafeiyu-pet",
+    "fatfish",
+    "大肥鱼"
   ],
   "license": "SEE LICENSE IN LICENSE"
 }
