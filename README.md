@@ -1,6 +1,10 @@
 # Project Fatfish · 肥鱼计划
 
-一个跑在 Windows 桌面上的 **Live2D 桌面宠物**：透明置顶窗口、头部追踪、场景聊天、记忆系统、Agent 内核。
+> **Windows 上的 AI 桌面宠物 / Live2D 桌宠** —— Electron 桌面应用，接 DeepSeek 大模型（DSH Agent），有长期记忆、场景聊天、摄像头头部追踪、表情包、本地 TTS。
+
+一个跑在 Windows 桌面上的 **Live2D 桌面宠物**：透明置顶窗口、摄像头头部追踪、场景聊天大窗、SQLite + RAG 长期记忆、Agent 内核（能看屏幕、看摄像头、替你干活）、本地语音（GPT-SoVITS）。
+
+**关键词**：Live2D 桌宠 · 桌面宠物 Windows · AI 桌宠 · Electron 桌面应用 · DeepSeek 桌宠 · 桌宠 大模型 · Live2D 桌面宠物开源 · 二次元桌宠 · 桌宠 记忆系统 · AI Agent 桌面助手 · 非商用开源
 
 ## 功能
 

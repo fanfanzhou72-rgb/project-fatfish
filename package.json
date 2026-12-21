@@ -71,5 +71,21 @@
   },
   "scripts": {
     "build": "electron-builder --win --x64"
-  }
+  },
+  "keywords": [
+    "live2d",
+    "desktop-pet",
+    "desktop-pet-windows",
+    "ai-desktop-pet",
+    "electron",
+    "windows",
+    "ai-agent",
+    "deepseek",
+    "live2d-desktop-pet",
+    "desktop-companion",
+    "memory",
+    "rag",
+    "tts"
+  ],
+  "license": "SEE LICENSE IN LICENSE"
 }
