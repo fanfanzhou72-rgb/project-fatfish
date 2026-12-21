@@ -1,0 +1,15 @@
+{
+  "id": "wiggle",
+  "name": "发梢抖动（模组示例）",
+  "version": "1.0.0",
+  "main": "index.js",
+  "permissions": [
+    "setParam",
+    "playMotion",
+    "readState",
+    "notify"
+  ],
+  "description": "演示 setParam / playMotion：每 8 秒让发梢抖一下，偶尔抬个手",
+  "author": "示例",
+  "autoStart": false
+}

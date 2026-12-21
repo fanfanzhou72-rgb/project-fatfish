@@ -1,0 +1,9 @@
+{
+  "screen-comment": {
+    "apiKey": "",
+    "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "model": "qwen-vl-max",
+    "intervalMs": 120000,
+    "maxWidth": 960
+  }
+}

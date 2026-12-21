@@ -1,0 +1,7 @@
+{
+  "name": "drink-water",
+  "version": "0.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.js"
+}

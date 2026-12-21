@@ -1,0 +1,21 @@
+{
+  "id": "point-click",
+  "name": "指哪打哪",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "三步闭眼：看屏幕找到目标 → 划过去瞄准 → 点下去 → 再截一张确认有没有生效。目标由视觉模型定位，坐标换算回屏幕像素。",
+  "author": "小虾仁",
+  "permissions": [
+    "screen",
+    "mouse",
+    "say",
+    "notify",
+    "config",
+    "menu",
+    "onEvent"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": false
+}

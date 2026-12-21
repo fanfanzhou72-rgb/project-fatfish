@@ -1,0 +1,55 @@
+# Project Fatfish · 肥鱼计划
+
+一个跑在 Windows 桌面上的 **Live2D 桌面宠物**：透明置顶窗口、头部追踪、场景聊天、记忆系统、Agent 内核。
+
+## 功能
+
+- **Live2D 桌宠**：透明置顶窗口；点击 / 摸头互动（按身体分区触发表情、动作、台词）；表情、装扮、体型、大小、视线跟随
+- **摄像头追踪**：MediaPipe Face Landmarker（头部/视线跟随）
+- **场景聊天大窗**：Live2D 舞台 + 聊天气泡 + 头像；消息入场动画；上滚时「回到底部」
+- **记忆系统**：SQLite（消息 / 事实 / 摘要）+ 本地 BM25 RAG 检索注入对话
+- **Agent 内核**：内置 DeepSeek Harness（DSH）工具调用，能看屏幕、看摄像头、读写文件
+- **控制台**：统计 / 菜单 / 日记 / 记忆海（记忆可视化）
+- **表情包**：聊天回复按概率带一张表情包
+- **语音**：GPT-SoVITS 本地 TTS（可选）；RVC 变声（可选）
+- **自动更新**：读取官网 latest.json → 下载 → 静默安装 → 重启
+
+## 运行
+
+需要 Windows 10/11、Node.js 20+。
+
+```bash
+npm install
+npx electron .
+```
+
+或者双击根目录的 `启动桌宠.bat`。
+
+首次启动先在设置里填 DeepSeek API Key（或使用内置 DSH 的账号）。语音（GPT-SoVITS / RVC）要另外起本地服务，不开也能跑。
+
+## 构建
+
+```bash
+npm run build      # electron-builder --win --x64 → release/
+```
+
+## 目录结构
+
+```
+electron/    主进程：main.js、menu.mjs、preload.cjs、ipc/、rag.mjs、updater.mjs、tts.mjs、scene-tools.mjs …
+dist/        渲染层：index.html（桌宠）、chat.html（场景聊天）、console.html（控制台）、memorysea/、boot/
+plugins/     插件（桌面插件系统）
+build/       打包图标等资源
+```
+
+## 仓库里没有的东西
+
+- `node_modules/`、`release/`、`vendor/`（依赖 / 打包产物 / DSH 运行时，`npm install` + 自备 DSH 运行时）
+- `dist/assets/model*`：**Live2D 模型**（版权归原作者，请在设置里导入自己的模型）
+- `dist/wasm/`、`dist/models/`：MediaPipe 的 wasm 与 face_landmarker（`npm i @mediapipe/tasks-vision` 可取）
+- `build/voice/`：预生成语音
+- `dist/assets/*.bak*`、`*.bak`：本地备份文件
+
+## 许可
+
+MIT，见 [LICENSE](./LICENSE)。第三方组件（pixi.js、pixi-live2d-display、Live2D Cubism Core、MediaPipe、React、memorysea client.js 等）遵循各自协议。

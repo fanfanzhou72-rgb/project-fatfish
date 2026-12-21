@@ -1,0 +1,15 @@
+node_modules/
+release/
+vendor/
+build/voice/
+dist/assets/model/
+dist/assets/model-2048/
+dist/assets/*.bak*
+dist/wasm/
+dist/models/
+*.bak*
+*.log
+_artifacts/
+%SystemDrive%/
+NVIDIA Corporation/
+plugins/_bad-*/

@@ -1,0 +1,26 @@
+{
+  "name": "大肥鱼 · Project Fatfish",
+  "short_name": "大肥鱼",
+  "description": "住在你手机上的 Live2D 桌面伙伴",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#05070c",
+  "theme_color": "#0a0f18",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./boot/portrait-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "any"
+    },
+    {
+      "src": "./boot/portrait-512.webp",
+      "sizes": "512x512",
+      "type": "image/webp",
+      "purpose": "maskable"
+    }
+  ]
+}

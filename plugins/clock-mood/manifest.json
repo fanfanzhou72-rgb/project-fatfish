@@ -1,0 +1,17 @@
+{
+  "id": "clock-mood",
+  "name": "按时辰换表情",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "按当前时间段给桌宠切表情（早上开心 / 深夜累了），演示 sendEmotion + readState + config。",
+  "author": "小虾仁",
+  "permissions": [
+    "sendEmotion",
+    "readState",
+    "config"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}

@@ -1,0 +1,20 @@
+{
+  "id": "screen-comment",
+  "name": "看屏幕吐槽",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "定时截屏看你在干什么，然后主动过来找你说话。API 自己填，支持任意 OpenAI 兼容视觉端点。",
+  "author": "小虾仁",
+  "permissions": [
+    "screen",
+    "say",
+    "notify",
+    "config",
+    "menu",
+    "onEvent"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}

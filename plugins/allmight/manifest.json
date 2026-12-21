@@ -1,0 +1,20 @@
+{
+  "id": "allmight",
+  "name": "万物插件（能力演示）",
+  "version": "1.0.0",
+  "main": "index.js",
+  "permissions": [
+    "readState",
+    "model",
+    "window",
+    "menu",
+    "chat",
+    "setParam",
+    "playMotion",
+    "onEvent",
+    "notify"
+  ],
+  "description": "演示全部系统级能力：读模型参数表 / 控窗口 / 注册菜单 / 注入对话 / 订阅事件",
+  "author": "示例",
+  "autoStart": false
+}

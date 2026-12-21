@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>大肥鱼 · 聊天</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { font: 14px/1.6 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif; color: #e9eef7;
+    background:
+      radial-gradient(80% 55% at 50% 105%, rgba(40,76,140,.5), transparent 70%),
+      radial-gradient(60% 45% at 20% 10%, rgba(56,80,150,.32), transparent 60%),
+      linear-gradient(180deg, #070d1a 0%, #0b1526 45%, #12203a 100%);
+  }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  #ui { position: fixed; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+  header { pointer-events: auto; position: absolute; left: 14px; top: 12px; display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 12px;
+    background: rgba(8,14,28,.5); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(12px); font-size: 12px; color: #c7d3e8; }
+  header .dot { width: 7px; height: 7px; border-radius: 50%; background: #6b7280; }
+  header .dot.on { background: #34d399; box-shadow: 0 0 8px #34d39988; }
+  #list { flex: 1 1 auto; width: 100%; max-width: none; overflow-y: auto; padding: 64px 22px 8px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+  #list::-webkit-scrollbar { width: 6px; } #list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 3px; }
+  .row { max-width: clamp(220px, 30vw, 430px); padding: 8px 13px; border-radius: 15px; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; box-shadow: 0 4px 20px rgba(0,0,0,.28); }
+  .row.user { align-self: flex-end; background: linear-gradient(135deg, rgba(72,132,240,.78), rgba(124,92,230,.72)); border: 1px solid rgba(255,255,255,.22); border-bottom-right-radius: 4px; }
+  .row.ai { align-self: flex-start; background: rgba(10,18,36,.62); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(10px); border-bottom-left-radius: 4px; }
+  .row.err { align-self: flex-start; background: rgba(248,113,113,.18); border: 1px solid rgba(248,113,113,.4); color: #ffd1d1; }
+  /* 0.5.1 头像：每条消息 = 头像 + 气泡 */
+  .msg { display:flex; align-items:flex-end; gap:8px; max-width:min(74%, 470px); }
+  .msg.user { align-self:flex-end; flex-direction:row-reverse; }
+  .msg.ai, .msg.err { align-self:flex-start; }
+  .msg .row { max-width:100%; align-self:auto; }
+  .av { width:34px; height:34px; border-radius:50%; object-fit:cover; flex:0 0 auto; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.28); box-shadow:0 2px 10px rgba(0,0,0,.3); }
+  .row.img .av { align-self:flex-end; }
+  .live { display: none; width: 100%; max-width: none; padding: 0 16px 6px; }
+  .live.on { display: block; }
+  .live .box { display: inline-flex; align-items: flex-start; gap: 7px; padding: 5px 11px; border-radius: 10px; background: rgba(8,14,28,.5); border: 1px solid rgba(255,255,255,.1); font-size: 11.5px; color: #9fb0d0; max-width: 100%; }
+  .spin { width: 10px; height: 10px; margin-top: 3px; flex: 0 0 auto; border-radius: 50%; border: 1.5px solid rgba(160,180,255,.35); border-top-color: #9fb6ff; animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  footer { pointer-events: auto; width: min(760px, calc(100% - 20px)); margin: 0 auto 14px; display: flex; gap: 8px; align-items: flex-end; padding: 9px;
+    border-radius: 18px; background: rgba(8,14,28,.58); border: 1px solid rgba(255,255,255,.16); backdrop-filter: blur(14px); }
+  textarea { flex: 1; resize: none; min-height: 40px; max-height: 120px; padding: 9px 12px; border-radius: 12px; border: 0; outline: 0; font: 13.5px/1.5 inherit; color: #e9eef7; background: rgba(255,255,255,.08); }
+  button { border: 0; border-radius: 12px; padding: 10px 18px; font: inherit; cursor: pointer; color: #fff; background: linear-gradient(135deg, #4f8cff, #8b5cf6); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.ghost { background: rgba(255,255,255,.12); box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset; display: none; }
+  button.ghost.on { display: inline-block; }
+  #mnote { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); font-size: 12px; color: #8fa7c7; z-index: 2; pointer-events: none; }
+
+
+  header .hbtn { margin-left: 4px; border:1px solid rgba(255,255,255,.16); background:rgba(10,18,36,.5); color:#9fb0d0; font-size:11.5px; padding:2px 8px; border-radius:999px; cursor:pointer; }
+  header .hbtn:hover { color:#fff; border-color:rgba(255,255,255,.32); }
+
+  header { z-index: 6; }
+  #setMask { position:fixed; inset:0; z-index:30; background:rgba(4,8,18,.35); display:block; opacity:0; pointer-events:none; transition:opacity .18s; }
+  #setMask.on { opacity:1; pointer-events:auto; }
+  /* 侧滑抽屉：从右边滑进来（后期设置多了可以往下滚） */
+  #setPanel { position:fixed; top:0; right:0; bottom:0; width:min(400px, 92vw); border-radius:14px 0 0 14px; background:rgba(14,22,44,.97); border-left:1px solid rgba(255,255,255,.16); box-shadow:-18px 0 60px rgba(0,0,0,.5); padding:16px 18px; color:#e9eef7; pointer-events:auto; overflow-y:auto; transform:translateX(100%); transition:transform .22s ease; }
+  #setMask.on #setPanel { transform:translateX(0); }
+  #setPanel h3 { position:sticky; top:-16px; background:rgba(14,22,44,.97); padding:10px 0 8px; margin:-10px 0 8px; z-index:1; }
+  #setPanel h3 { margin:0 0 12px; font-size:15px; display:flex; align-items:center; }
+  #setPanel h3 .sp { flex:1; }
+  #setPanel button { border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.08); color:#e9eef7; font-size:12.5px; padding:6px 12px; border-radius:10px; cursor:pointer; }
+  #setPanel button:hover { background:rgba(255,255,255,.16); }
+  #setPanel .sd { font-size:12px; color:#9fb0d0; margin-top:10px; }
+  #setPanel .row2 { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:8px 0 2px; }
+
+  /* 0.5.1 背景层（亮度/模糊/饱和度/压暗 + 图库） */
+  #bg { position:fixed; inset:0; z-index:0; display:none; background-repeat:no-repeat; background-position:50% 50%; background-size:cover; pointer-events:none; }
+  #bg.on { display:block; }
+  #bg::after { content:""; position:absolute; inset:0; background:rgba(0,0,0,var(--dim,0)); }
+  #setPanel input[type=range] { width:100%; margin:2px 0 8px; accent-color:#8ea8ff; }
+  #setPanel select { background:rgba(255,255,255,.08); color:#e9eef7; border:1px solid rgba(255,255,255,.18); border-radius:8px; padding:4px 8px; font-size:12.5px; }
+  #setPanel .librow { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 6px; font-size:12px; color:#9fb0d0; }
+  #setPanel .librow .li { position:relative; width:64px; height:64px; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,.18); cursor:pointer; background:#000; }
+  #setPanel .librow .li.on { outline:2px solid #7aa2ff; outline-offset:1px; }
+  #setPanel .librow .li img { width:100%; height:100%; object-fit:cover; display:block; }
+  #setPanel .librow .li .x { position:absolute; top:0; right:0; width:18px; height:18px; line-height:16px; text-align:center; background:rgba(0,0,0,.6); color:#fff; font-size:11px; cursor:pointer; border:0; border-radius:0 0 0 8px; padding:0; }
+  #setPanel .sd b { color:#cfe0ff; font-weight:600; }
+
+  #setPanel .grp { margin:14px 0 6px; font-size:12px; color:#8fa7ff; letter-spacing:.5px; border-top:1px solid rgba(255,255,255,.09); padding-top:10px; }
+  #setPanel .sr { display:flex; align-items:center; gap:8px; margin:6px 0; }
+  #setPanel .sr .lb { width:62px; font-size:12.5px; color:#c7d3e8; flex:0 0 auto; }
+  #setPanel .sr input[type=range] { flex:1; margin:0; min-width:0; }
+  #setPanel .sr .vv { width:46px; text-align:right; font-size:12px; color:#9fb0d0; flex:0 0 auto; }
+  #setPanel .sr .sd { margin:0; }
+  #setPanel .tip { font-size:11.5px; color:#6f7d99; margin:4px 0 2px; }
+  .row.img { padding: 4px; background: rgba(10,18,36,.4); }
+  .row.img img { display:block; max-width:100%; max-height:340px; border-radius:12px; }
+  .msg .ts { font-size:10px; color:#8b98b5; align-self:flex-end; flex:0 0 auto; padding-bottom:2px; white-space:nowrap; }
+  #setPanel textarea.ta { width:100%; box-sizing:border-box; background:rgba(255,255,255,.06); color:#e9eef7; border:1px solid rgba(255,255,255,.18); border-radius:10px; padding:8px; font-size:12.5px; line-height:1.5; resize:vertical; margin:4px 0 4px; }
+.heartfx { position: fixed; pointer-events: none; z-index: 99; color: #ff6b9d; text-shadow: 0 0 6px rgba(255,107,157,.7); animation: heartUp 1.15s ease-out forwards; }
+  @keyframes heartUp { 0% { opacity: 0; transform: translateY(0) scale(.5); } 18% { opacity: 1; } 100% { opacity: 0; transform: translateY(-95px) scale(1.3) rotate(var(--r, 0deg)); } }
+  #rubBubble { position: fixed; max-width: 250px; padding: 8px 13px; border-radius: 14px; background: rgba(255,255,255,.96); color: #243447; font-size: 14px; line-height: 1.5; box-shadow: 0 6px 20px rgba(0,0,0,.2); pointer-events: none; z-index: 100; opacity: 0; transition: opacity .3s; }
+
+  /* ===== UI polish：消息入场 / 输入区聚焦 / 回到底部 ===== */
+  @keyframes msgIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg { animation: msgIn .18s ease-out both; }
+  footer:focus-within { border-color: rgba(130,160,255,.5); box-shadow: 0 12px 36px rgba(0,0,0,.4), 0 0 0 1px rgba(130,160,255,.22); }
+  textarea:focus { background: rgba(255,255,255,.13); box-shadow: 0 0 0 2px rgba(130,160,255,.35); }
+  footer button { transition: transform .12s ease, filter .12s ease; }
+  footer button:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+  footer button:active:not(:disabled) { transform: translateY(0) scale(.97); }
+  #toBottom { position: fixed; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 7; pointer-events: auto; display: none;
+    padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.2); background: rgba(16,24,48,.82);
+    backdrop-filter: blur(10px); color: #cfe0ff; font-size: 12px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  #toBottom:hover { background: rgba(30,42,80,.9); color: #fff; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="stage"></canvas>
+<div id="mnote">模型加载中…</div>
+<div id="ui">
+  <header><span>大肥鱼 · 聊天</span><span id="dot" class="dot"></span><button id="setBtn" class="hbtn" title="场景聊天设置">⚙ 设置</button></header>
+  <div id="list"></div>
+  <div id="liveRow" class="live"><span class="box"><span class="spin"></span><span id="liveText"></span></span></div>
+  <footer>
+    <textarea id="inp" rows="1" placeholder="也可以打字…（Enter 发送 / Shift+Enter 换行）"></textarea>
+    <button id="attach" class="ghost on" title="发一张图给她看（也可以直接粘贴图片）">📎</button>
+    <input id="attachFile" type="file" accept="image/*" style="display:none">
+    <button id="stop" class="ghost">停止</button>
+    <button id="send">发送</button>
+  </footer>
+</div>
+<div id="setMask">
+  <div id="setPanel">
+    <h3><span>场景聊天设置</span><span class="sp"></span><button id="setClose" title="关闭">✕</button></h3>
+
+    <div class="grp">头像</div>
+    <div class="sr"><span class="lb">大肥鱼</span><button id="setAvAi">选择图片…</button><button id="setAvAiClear">默认</button></div>
+    <div class="sr"><span class="lb">我</span><button id="setAvUser">选择图片…</button><button id="setAvUserClear">默认</button></div>
+
+    <div class="grp">背景</div>
+    <div class="sr"><span class="lb">背景图</span><button id="setBgPick">选择图片…</button><button id="setBgClear">恢复默认</button></div>
+    <div class="sr"><span class="lb"></span><span class="sd" id="setBgState" style="margin:0">当前：默认渐变</span></div>
+    <div class="sr"><span class="lb">适应</span><select id="setFit"><option value="cover">铺满</option><option value="contain">完整显示</option><option value="stretch">拉伸</option></select></div>
+    <div class="sr"><span class="lb">轮播</span><input id="sRotate" type="range" min="0" max="300" step="10" value="0"><span class="vv" id="vRotate">关</span></div>
+    <div class="sr"><span class="lb">图库</span><button id="setLibPick">＋ 添加图片…</button></div>
+    <div id="setLib" class="librow">（还没有图库图片）</div>
+    <div class="tip">图库：点缩略图切换，点 ✕ 删除；也可以把图片直接拖进窗口</div>
+
+    <div class="grp">背景画面</div>
+    <div class="sr"><span class="lb">亮度</span><input id="sBright" type="range" min="0" max="150" step="1" value="100"><span class="vv" id="vBright">100%</span></div>
+    <div class="sr"><span class="lb">模糊</span><input id="sBlur" type="range" min="0" max="20" step="1" value="0"><span class="vv" id="vBlur">0px</span></div>
+    <div class="sr"><span class="lb">饱和度</span><input id="sSat" type="range" min="0" max="200" step="1" value="100"><span class="vv" id="vSat">100%</span></div>
+    <div class="sr"><span class="lb">压暗</span><input id="sDim" type="range" min="0" max="80" step="1" value="0"><span class="vv" id="vDim">0%</span></div>
+    <div class="sr"><span class="lb">水平位置</span><input id="sX" type="range" min="0" max="100" step="1" value="50"><span class="vv" id="vX">50%</span></div>
+    <div class="sr"><span class="lb">垂直位置</span><input id="sY" type="range" min="0" max="100" step="1" value="50"><span class="vv" id="vY">50%</span></div>
+    <div class="tip">在画面上按住拖，也可以直接挪背景图位置</div>
+
+    <div class="grp">人物</div>
+    <div class="sr"><span class="lb">水平 X</span><input id="sMx" type="range" min="0" max="100" step="1" value="50"><span class="vv" id="vMx">50%</span></div>
+    <div class="sr"><span class="lb">垂直 Y</span><input id="sMy" type="range" min="0" max="200" step="1" value="100"><span class="vv" id="vMy">100%</span></div>
+    <div class="sr"><span class="lb">大小</span><input id="sMs" type="range" min="40" max="250" step="1" value="100"><span class="vv" id="vMs">100%</span></div>
+    <div class="tip">Y 超过 100 会往下沉，0 会顶到最上</div>
+
+    <div class="grp">用户档案（每次聊天都会带上）</div>
+    <textarea id="profText" class="ta" rows="6" placeholder="称呼 / 喜好·讨厌 / 作息 / 工作·项目 / 重要的人和宠物 / 生日·纪念日 / 身体·心情…"></textarea>
+    <div class="sr"><span class="lb"></span><button id="profSave">保存档案</button><span class="sd" id="profState" style="margin:0"></span></div>
+
+    <div class="grp">自定义人设（优先级最高，立刻生效）</div>
+    <textarea id="perText" class="ta" rows="4" placeholder="例：别用「呢」结尾；叫我老板；不许讲大道理…"></textarea>
+    <div class="sr"><span class="lb"></span><button id="perSave">保存人设</button><span class="sd" id="perState" style="margin:0"></span></div>
+
+    <div class="grp">主动开口</div>
+    <div class="sr"><span class="lb">开关</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="pcOn" type="checkbox" checked> 开（解锁 / 看屏幕 / 心情好时她会先开口）</label></div>
+    <div class="sr"><span class="lb">冷却</span><input id="pcCd" type="range" min="5" max="240" step="5" value="90"><span class="vv" id="pcCdV">90分</span></div>
+
+    <div class="grp">聊天记录</div>
+    <div class="sr"><span class="lb">导出</span><button id="exportChat">导出聊天记录…</button></div>
+  </div>
+</div>
+<script src="./live2dcubismcore.min.js"></script>
+<script src="./lib/pixi.min.js"></script>
+<script>window.process = window.process || { env: { NODE_ENV: "production" } };</script>
+<script src="./lib/cubism4.min.js"></script>
+<script>
+(function () {
+  var list = document.getElementById("list"), inp = document.getElementById("inp"), sendBtn = document.getElementById("send"),
+      stopBtn = document.getElementById("stop"), live = document.getElementById("liveRow"), liveText = document.getElementById("liveText"),
+      dot = document.getElementById("dot"), mnote = document.getElementById("mnote");
+  var busy = false, aiRow = null, acc = "", curId = "";
+
+  // ---- 场景聊天设置抽屉（背景 / 图库 / 参数）----
+  var DEFAULT_USER_AV = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%233f5fa8'/><circle cx='32' cy='25' r='11' fill='%23dfe8ff'/><path d='M10 58c3-13 12-19 22-19s19 6 22 19z' fill='%23dfe8ff'/></svg>";
+  var avatarAi = "./avatar-ai.png", avatarUser = DEFAULT_USER_AV, sceneAvatars = {};
+  var setMask = document.getElementById("setMask"), setBtn = document.getElementById("setBtn"), setClose = document.getElementById("setClose");
+  var bgEl = document.getElementById("bg");
+  var sceneState = null, sceneDataUrl = "", sceneLib = [];
+  function q(id) { return document.getElementById(id); }
+  function openSet() { if (setMask) setMask.classList.add("on"); }
+  function closeSet() { if (setMask) setMask.classList.remove("on"); }
+  if (setBtn) setBtn.onclick = openSet;
+  if (setClose) setClose.onclick = closeSet;
+  if (setMask) setMask.addEventListener("click", function (e) { if (e.target === setMask) closeSet(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && setMask && setMask.classList.contains("on")) { e.stopPropagation(); closeSet(); } }, true);
+
+  function sv(id, v) { var el = q(id); if (el) el.value = v; }
+  function tx(id, v) { var el = q(id); if (el) el.textContent = v; }
+  function applyScene() {
+    var s = sceneState || {};
+    if (bgEl) {
+      bgEl.style.backgroundImage = sceneDataUrl ? 'url("' + sceneDataUrl + '")' : "";
+      bgEl.classList.toggle("on", !!sceneDataUrl);
+      bgEl.style.backgroundSize = s.fit === "contain" ? "contain" : (s.fit === "stretch" ? "100% 100%" : "cover");
+      bgEl.style.backgroundPosition = (s.x == null ? 50 : s.x) + "% " + (s.y == null ? 50 : s.y) + "%";
+      bgEl.style.filter = "brightness(" + (s.brightness == null ? 100 : s.brightness) + "%) blur(" + (s.blur || 0) + "px) saturate(" + (s.sat == null ? 100 : s.sat) + "%)";
+      bgEl.style.setProperty("--dim", String((s.dim || 0) / 100));
+    }
+    if (sceneState) {
+      sv("sBright", s.brightness); sv("sBlur", s.blur); sv("sSat", s.sat); sv("sDim", s.dim); sv("sX", s.x); sv("sY", s.y); sv("sRotate", s.rotateSec);
+      sv("sMx", s.mx == null ? 50 : s.mx); sv("sMy", s.my == null ? 100 : s.my); sv("sMs", s.ms == null ? 100 : s.ms);
+      var fsel = q("setFit"); if (fsel) fsel.value = s.fit || "cover";
+      tx("vBright", (s.brightness == null ? 100 : s.brightness) + "%"); tx("vBlur", (s.blur || 0) + "px"); tx("vSat", (s.sat == null ? 100 : s.sat) + "%"); tx("vDim", (s.dim || 0) + "%");
+      tx("vX", s.x + "%"); tx("vY", s.y + "%");
+      tx("vRotate", s.rotateSec ? (s.rotateSec + " 秒") : "关"); tx("vMx", (s.mx == null ? 50 : s.mx) + "%"); tx("vMy", (s.my == null ? 100 : s.my) + "%"); tx("vMs", (s.ms == null ? 100 : s.ms) + "%");
+      var bst = q("setBgState"); if (bst) bst.textContent = sceneDataUrl ? "当前：自定义图片" : "当前：默认渐变";
+    }
+    try { if (window.__chatLayout) window.__chatLayout(); } catch (e) {}
+    // 头像（自定义优先；没有就用默认）
+    avatarAi = (sceneAvatars && sceneAvatars.ai) || "./avatar-ai.png";
+    avatarUser = (sceneAvatars && sceneAvatars.user) || DEFAULT_USER_AV;
+    try {
+      [].forEach.call(document.querySelectorAll("#list .av.ai"), function (i) { i.src = avatarAi; });
+      [].forEach.call(document.querySelectorAll("#list .av.user"), function (i) { i.src = avatarUser; });
+    } catch (e) {}
+    renderLib();
+  }
+  function renderLib() {
+    var box = q("setLib"); if (!box) return;
+    box.innerHTML = "";
+    if (!(sceneLib || []).length) { box.textContent = "（还没有图库图片）"; return; }
+    sceneLib.forEach(function (it) {
+      var d = document.createElement("div"); d.className = "li" + (sceneState && sceneState.bg === it.path ? " on" : ""); d.title = it.name || "";
+      var im = document.createElement("img"); im.src = it.thumb || ""; d.appendChild(im);
+      d.onclick = function () { window.petChatScene.libSelect(it.path).then(function (r) { if (r && r.ok) absorb(r); }); };
+      var x = document.createElement("button"); x.className = "x"; x.textContent = "✕"; x.title = "从图库删除";
+      x.onclick = function (ev) { ev.stopPropagation(); window.petChatScene.libRemove(it.path).then(function (r) { if (r && r.ok) absorb(r); }); };
+      d.appendChild(x);
+      box.appendChild(d);
+    });
+  }
+  function absorb(pay) { if (!pay || !pay.ok) return pay; sceneState = pay.state; sceneDataUrl = pay.dataUrl || ""; sceneLib = pay.lib || []; if (pay.avatars) sceneAvatars = pay.avatars; applyScene(); return pay; }
+
+  var setTimer = 0, pendingPatch = null;
+  function pushState(patch) {
+    if (!window.petChatScene) return;
+    if (sceneState) Object.assign(sceneState, patch);
+    pendingPatch = Object.assign(pendingPatch || {}, patch);   // 180ms 内的多次改动合并一起发（以前只发最后一次 → 其它滑杆的改动丢）
+    applyScene();
+    clearTimeout(setTimer);
+    setTimer = setTimeout(function () {
+      var p = pendingPatch; pendingPatch = null;
+      window.petChatScene.stateSet(p).then(function (r) { if (r && r.ok) absorb(r); }).catch(function () {});
+    }, 180);
+  }
+  [["sBright", "brightness"], ["sBlur", "blur"], ["sSat", "sat"], ["sDim", "dim"], ["sX", "x"], ["sY", "y"], ["sRotate", "rotateSec"], ["sMx", "mx"], ["sMy", "my"], ["sMs", "ms"]].forEach(function (pr) {
+    var el = q(pr[0]); if (!el) return;
+    el.addEventListener("input", function () { var o = {}; o[pr[1]] = Number(el.value); pushState(o); });
+  });
+  var fitSel = q("setFit"); if (fitSel) fitSel.addEventListener("change", function () { pushState({ fit: fitSel.value }); });
+  var bPick = q("setBgPick"); if (bPick) bPick.onclick = function () { window.petChatScene.bgPick().then(function (r) { if (r && r.ok) absorb(r); }); };
+  var bClear = q("setBgClear"); if (bClear) bClear.onclick = function () { window.petChatScene.bgClear().then(function (r) { if (r && r.ok) absorb(r); }); };
+  var bLib = q("setLibPick"); if (bLib) bLib.onclick = function () { window.petChatScene.libPick().then(function (r) { if (r && r.ok) absorb(r); }); };
+  // ---- 用户档案 / 自定义人设 / 导出记录 ----
+  (function () {
+    var pt = q("profText"), ps = q("profSave"), pst = q("profState");
+    var rt = q("perText"), rs = q("perSave"), rst = q("perState");
+    try {
+      if (window.petChatScene.profileGet) window.petChatScene.profileGet().then(function (r) { if (r && r.ok && pt) pt.value = r.text || ""; }).catch(function () {});
+      if (window.petChatScene.personaGet) window.petChatScene.personaGet().then(function (r) { if (r && r.ok && rt) rt.value = r.text || ""; }).catch(function () {});
+    } catch (e) {}
+    if (ps) ps.onclick = function () { window.petChatScene.profileSet(pt ? pt.value : "").then(function (r) { if (pst) pst.textContent = r && r.ok ? "已保存 ✓" : "保存失败"; }).catch(function () {}); };
+    if (rs) rs.onclick = function () { window.petChatScene.personaSet(rt ? rt.value : "").then(function (r) { if (rst) rst.textContent = r && r.ok ? "已保存 ✓（下条消息生效）" : "保存失败"; }).catch(function () {}); };
+    var ex = q("exportChat");
+    if (ex) ex.onclick = function () {
+      var out = ["# 大肥鱼 · 聊天记录", "", "导出时间：" + new Date().toLocaleString(), ""];
+      [].forEach.call(document.querySelectorAll("#list .msg"), function (w) {
+        var row = w.querySelector(".row"); if (!row) return;
+        var ts = w.querySelector(".ts"); var who = w.classList.contains("user") ? "我" : "大肥鱼";
+        var body = row.querySelector("img") ? "[图片]" : (row.textContent || "").trim();
+        if (!body) return;
+        out.push("- **" + who + "**" + (ts ? "（" + ts.textContent + "）" : "") + "：" + body.replace(/\n/g, " "));
+      });
+      window.petChatScene.exportChat(out.join("\n") + "\n").then(function (r) { if (r && r.ok) bubble("err", "已导出：" + r.path); }).catch(function () {});
+    };
+  })();
+
+  // ---- 主动开口设置 ----
+  (function () {
+    var on = q("pcOn"), cd = q("pcCd"), cdv = q("pcCdV");
+    function show(p) { if (!p) return; if (on) on.checked = !!p.on; if (cd) cd.value = p.cooldownMin; if (cdv) cdv.textContent = p.cooldownMin + "分"; }
+    try { if (window.petChatScene.proactiveGet) window.petChatScene.proactiveGet().then(function (r) { if (r && r.ok) show(r); }).catch(function () {}); } catch (e) {}
+    function push() { window.petChatScene.proactiveSet({ on: on ? on.checked : true, cooldownMin: cd ? Number(cd.value) : 90 }).then(function (r) { if (r && r.ok) show(r); }).catch(function () {}); }
+    if (on) on.onchange = push;
+    if (cd) cd.oninput = function () { if (cdv) cdv.textContent = cd.value + "分"; };
+    if (cd) cd.onchange = push;
+  })();
+  var pcLoad = 1;
+  var bAvAi = q("setAvAi"); if (bAvAi) bAvAi.onclick = function () { window.petChatScene.avatarPick("ai").then(function (r) { if (r && r.ok) absorb(r); }); };
+  var bAvAiC = q("setAvAiClear"); if (bAvAiC) bAvAiC.onclick = function () { window.petChatScene.avatarClear("ai").then(function (r) { if (r && r.ok) absorb(r); }); };
+  var bAvUser = q("setAvUser"); if (bAvUser) bAvUser.onclick = function () { window.petChatScene.avatarPick("user").then(function (r) { if (r && r.ok) absorb(r); }); };
+  var bAvUserC = q("setAvUserClear"); if (bAvUserC) bAvUserC.onclick = function () { window.petChatScene.avatarClear("user").then(function (r) { if (r && r.ok) absorb(r); }); };
+
+  try { if (window.petChatScene) window.petChatScene.stateGet().then(function (r) { if (r && r.ok) absorb(r); }).catch(function () {}); } catch (e) {}
+
+  // 拖图片进窗口 → 设为背景（进图库）
+  document.addEventListener("dragover", function (e) { e.preventDefault(); });
+  document.addEventListener("drop", function (e) {
+    e.preventDefault();
+    try {
+      var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (!f) return;
+      var p = window.petChatScene && window.petChatScene.pathForFile ? window.petChatScene.pathForFile(f) : "";
+      if (!p) return;
+      window.petChatScene.bgSet(p).then(function (r) { if (r && r.ok) absorb(r); }).catch(function () {});
+    } catch (x) {}
+  });
+
+  // 在画面上按住拖 → 挪背景位置
+  var bgDrag = null;
+  document.addEventListener("pointerdown", function (e) {
+    try {
+      if (!sceneDataUrl) return;
+      if (e.target && e.target.closest && e.target.closest("#setPanel, #list, footer, header, button, input, textarea, select")) return;
+      bgDrag = { x: e.clientX, y: e.clientY, ox: sceneState ? sceneState.x : 50, oy: sceneState ? sceneState.y : 50 };
+    } catch (x) {}
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!bgDrag) return;
+    var dx = (e.clientX - bgDrag.x) / Math.max(1, window.innerWidth) * 100;
+    var dy = (e.clientY - bgDrag.y) / Math.max(1, window.innerHeight) * 100;
+    pushState({ x: Math.round(Math.max(0, Math.min(100, bgDrag.ox - dx))), y: Math.round(Math.max(0, Math.min(100, bgDrag.oy - dy))) });
+  });
+  document.addEventListener("pointerup", function () { bgDrag = null; });
+
+  // 图库轮播
+  var rotAt = Date.now();
+  setInterval(function () {
+    try {
+      if (!sceneState || !sceneState.rotateSec || (sceneLib || []).length < 2) return;
+      if (Date.now() - rotAt < sceneState.rotateSec * 1000) return;
+      rotAt = Date.now();
+      var cur = -1; for (var k = 0; k < sceneLib.length; k++) if (sceneLib[k].path === sceneState.bg) { cur = k; break; }
+      var nx = sceneLib[(cur + 1) % sceneLib.length];
+      window.petChatScene.libSelect(nx.path).then(function (r) { if (r && r.ok) absorb(r); });
+    } catch (e) {}
+  }, 1000);
+
+function scrollDown() { list.scrollTop = list.scrollHeight; }
+  (function () {
+    try {
+      var b = document.createElement("button"); b.id = "toBottom"; b.type = "button"; b.textContent = "↓ 回到底部";
+      document.body.appendChild(b);
+      function upd() { var d = list.scrollHeight - list.scrollTop - list.clientHeight; b.style.display = d > 120 ? "block" : "none"; }
+      list.addEventListener("scroll", upd);
+      b.addEventListener("click", function () { list.scrollTop = list.scrollHeight; });
+      window.__updToBottom = upd;
+    } catch (e) {}
+  })();
+  function avatarSrc(kind) { return kind === "user" ? avatarUser : avatarAi; }
+  function fmtTime(ts) { try { var d = new Date(Number(ts) || Date.now()); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); } catch (e) { return ""; } }
+  function bubble(role, text, ts) {
+    var kind = role === "user" ? "user" : role === "err" ? "err" : "ai";
+    var w = document.createElement("div"); w.className = "msg " + kind;
+    var av = document.createElement("img"); av.className = "av " + kind; av.src = avatarSrc(kind); w.appendChild(av);
+    var el = document.createElement("div");
+    el.className = "row " + kind;
+    el.textContent = text;
+    w.appendChild(el);
+    if (ts !== null && ts !== undefined) { var t = document.createElement("span"); t.className = "ts"; t.textContent = fmtTime(ts); w.appendChild(t); }
+    list.appendChild(w); scrollDown();
+    return el;
+  }
+  function setLive(t) { if (t) { liveText.textContent = t; live.classList.add("on"); scrollDown(); } else { live.classList.remove("on"); liveText.textContent = ""; } }
+  function setBusy(b) { busy = b; sendBtn.disabled = b; stopBtn.classList.toggle("on", b); }
+  function progressText(p) {
+    var ph = p.phase || "";
+    if (ph === "turn_start") return "开始处理…";
+    if (ph === "step_start") return "第 " + (p.step || 1) + " 步 · 思考中…";
+    if (ph === "thinking" && p.text) return "思考：" + String(p.text).replace(/\s+/g, " ").slice(0, 120);
+    if (ph === "step_end") return "第 " + (p.step || 1) + " 步 · 完成";
+    if (ph === "turn_end") return "整理回复…";
+    return "";
+  }
+
+  var ai = window.petAi;
+  if (!ai) { mnote.textContent = "petAi 桥不可用"; return; }
+
+  ai.onChunk(function (d) { if (!d || d.id !== curId) return; if (!aiRow) aiRow = bubble("ai", "", Date.now()); acc += (d.delta || ""); aiRow.textContent = acc; scrollDown(); });
+  ai.onProgress(function (d) { if (!d || d.id !== curId) return; var t = progressText(d); if (t) setLive(t); });
+  // ---- 分段发送（QQ 那套：45 字/段、最多 3 段、按标点切、700~1800ms 停顿）+ 图片气泡 ----
+  function bubbleImg(dataUrl, role, ts) { var kind = role === "user" ? "user" : "ai"; var w = document.createElement("div"); w.className = "msg " + kind; var av = document.createElement("img"); av.className = "av " + kind; av.src = avatarSrc(kind); w.appendChild(av); var el = document.createElement("div"); el.className = "row " + kind + " img"; var im = document.createElement("img"); im.src = dataUrl; el.appendChild(im); w.appendChild(el); if (ts !== null && ts !== undefined) { var t = document.createElement("span"); t.className = "ts"; t.textContent = fmtTime(ts); w.appendChild(t); } list.appendChild(w); scrollDown(); return el; }
+  function splitSeg(text) {
+    var t = String(text || "").trim(); if (!t) return [];
+    if (t.length <= 45) return [t];
+    var sents = t.split(/(?<=[。！？～…\n])/).map(function (s) { return s.trim(); }).filter(Boolean);
+    var out = [], buf = "";
+    for (var i = 0; i < sents.length; i++) {
+      var s = sents[i];
+      if ((buf + s).length <= 45) { buf += s; continue; }
+      if (buf) out.push(buf);
+      if (s.length > 45) { for (var k = 0; k < s.length; k += 45) out.push(s.slice(k, k + 45)); buf = ""; } else buf = s;
+    }
+    if (buf) out.push(buf);
+    // 超过 3 段：第 3 段起全部并进第 3 段 —— 不丢字（QQ 版只发前 3 段，这里聊天窗要显示全）
+    if (out.length > 3) return out.slice(0, 2).concat([out.slice(2).join("")]);
+    return out;
+  }
+  ai.onDone(function (d) {
+    if (!d || d.id !== curId) return;
+    var segs = splitSeg(d.text || "");
+    if (aiRow) aiRow.textContent = segs[0] || ""; else if (segs[0]) bubble("ai", segs[0], Date.now());
+    var rest = segs.slice(1), k = 0;
+    function showImgs() { if (d.images && d.images.length) d.images.forEach(function (im) { if (im && im.dataUrl) bubbleImg(im.dataUrl, "ai", Date.now()); }); scrollDown(); }
+    (function nextSeg() {
+      if (k >= rest.length) { showImgs(); return; }
+      var s = rest[k++];
+      setTimeout(function () { bubble("ai", s, Date.now()); scrollDown(); nextSeg(); }, 700 + Math.random() * 1100);
+    })();
+    curId = ""; setLive(""); setBusy(false); scrollDown();
+  });
+  try { if (ai.onProactive) ai.onProactive(function (d) { if (d && d.text) { bubble("ai", d.text, d.ts || Date.now()); scrollDown(); } }); } catch (e) {}
+  ai.onError(function (d) { if (!d || d.id !== curId) return; bubble("err", d.message || d.code || "出错了"); curId = ""; setLive(""); setBusy(false); });
+
+  function load() {
+    ai.history(80).then(function (j) {
+      var ms = (j && j.messages) || [];
+      for (var i = 0; i < ms.length; i++) {
+        var m = ms[i]; if (!m) continue;
+        if (m.role !== "user" && m.role !== "assistant") continue;
+        var content = String(m.content || "");
+        var imgs = [];
+        content = content.replace(/\[IMG:([^\]]+)\]/g, function (_, p) { imgs.push(p); return ""; }).trim();
+        if (m.role === "user" && content.indexOf("[用户发了一张图") >= 0) {
+          content = content.slice(0, content.indexOf("[用户发了一张图")).trim();
+        }
+        var role = m.role === "user" ? "user" : "ai";
+        if (content) bubble(role, content, m.ts);
+        for (var k = 0; k < imgs.length; k++) (function (p) {
+          try { window.petChatScene.imgRead(p).then(function (r) { if (r && r.ok && r.dataUrl) bubbleImg(r.dataUrl, role, m.ts); }).catch(function () {}); } catch (e) {}
+        })(imgs[k]);
+      }
+      scrollDown();
+    }).catch(function (e) { bubble("err", "读历史失败：" + (e && e.message || e)); });
+  }
+
+  function send() {
+    if (busy) return;
+    var text = (inp.value || "").trim(); if (!text) return;
+    inp.value = ""; inp.style.height = "auto";
+    bubble("user", text, Date.now());
+    curId = "scene-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6).toString(36);
+    aiRow = null; acc = "";
+    setBusy(true);
+    try { setLive("对方正在输入…"); } catch (e) {}
+    try { ai.send(curId, text); } catch (e) { bubble("err", "发送失败：" + (e && e.message || e)); setBusy(false); }
+  }
+  // ---- 发图给她看（📎 选图 / Ctrl+V 粘贴）----
+  var attachBtn = document.getElementById("attach"), attachFile = document.getElementById("attachFile");
+  function sendWithImage(path, objUrl) {
+    if (busy) return;
+    var text = (inp.value || "").trim(); inp.value = ""; inp.style.height = "auto";
+    if (objUrl) { var w = document.createElement("div"); w.className = "msg user"; var av = document.createElement("img"); av.className = "av user"; av.src = avatarSrc("user"); w.appendChild(av); var el = document.createElement("div"); el.className = "row user img"; var im = document.createElement("img"); im.src = objUrl; el.appendChild(im); w.appendChild(el); list.appendChild(w); scrollDown(); }
+    if (text) bubble("user", text, Date.now());
+    curId = "scene-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e6).toString(36);
+    aiRow = null; acc = ""; setBusy(true);
+    try { setLive("对方正在输入…"); } catch (e) {}
+    try { ai.send(curId, text, { image: path }); } catch (e) { bubble("err", "发送失败：" + (e && e.message || e)); setBusy(false); }
+  }
+  if (attachBtn) attachBtn.onclick = function () { if (attachFile) attachFile.click(); };
+  if (attachFile) attachFile.addEventListener("change", function () {
+    var f = attachFile.files && attachFile.files[0]; attachFile.value = "";
+    if (!f) return;
+    var p = ""; try { p = window.petChatScene && window.petChatScene.pathForFile ? window.petChatScene.pathForFile(f) : ""; } catch (e) {}
+    if (!p) { bubble("err", "拿不到图片路径"); return; }
+    var u = ""; try { u = URL.createObjectURL(f); } catch (e) {}
+    sendWithImage(p, u);
+  });
+  inp.addEventListener("paste", function (e) {
+    try {
+      var fs2 = (e.clipboardData && e.clipboardData.files) || []; var f = fs2[0];
+      if (!f || !/^image\//.test(f.type || "")) return;
+      e.preventDefault();
+      var p = window.petChatScene && window.petChatScene.pathForFile ? window.petChatScene.pathForFile(f) : "";
+      if (!p) { bubble("err", "拿不到图片路径"); return; }
+      var u = ""; try { u = URL.createObjectURL(f); } catch (e2) {}
+      sendWithImage(p, u);
+    } catch (x) {}
+  });
+  sendBtn.onclick = send;
+  stopBtn.onclick = function () { try { ai.abort && ai.abort(); } catch (e) {} };
+  inp.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
+  inp.addEventListener("input", function () { inp.style.height = "auto"; inp.style.height = Math.min(120, inp.scrollHeight) + "px"; });
+
+  load();
+
+  // ===== 摸头（桌面原版：额头/左脸/右脸/下巴 四区 + 来回蹭 + 桌面 16 句台词 + 表情）=====
+  window.__heartFx = function (cx, cy) {
+    try {
+      for (var i = 0; i < 6; i++) (function (i) {
+        var el = document.createElement("div"); el.className = "heartfx"; el.textContent = i % 2 ? "♥" : "♡";
+        el.style.left = (cx + Math.random() * 90 - 45) + "px"; el.style.top = (cy + Math.random() * 24) + "px";
+        el.style.fontSize = (15 + Math.random() * 14) + "px"; el.style.animationDelay = (i * 55) + "ms";
+        el.style.setProperty("--r", (Math.random() * 60 - 30) + "deg");
+        document.body.appendChild(el); setTimeout(function () { try { el.remove(); } catch (e) {} }, 1800);
+      })(i);
+    } catch (e) {}
+  };
+  window.__rubLines = {
+    forehead: [{ text: "额头也摸？你倒是挺会", emotion: "爱心眼" }, { text: "往上点，就这儿", emotion: "脸红" }, { text: "再蹭下去我要睡着了", emotion: "＞＜" }, { text: "摸头这一下最舒服，你多摸会儿", emotion: "脸红" }],
+    left: [{ text: "嗯……左边也要", emotion: "脸红" }, { text: "你这是在摸猫呢", emotion: "爱心眼" }, { text: "轻点，脸要给你搓破了", emotion: "＞＜" }, { text: "往左边一点，对，就那儿，别停", emotion: "脸红" }],
+    right: [{ text: "右边也要……舒服", emotion: "脸红" }, { text: "行了行了，摸够了没", emotion: "＞＜" }, { text: "别蹭了，痒", emotion: "流冷汗" }, { text: "两边都摸一遍，你这人还挺公平", emotion: "脸红" }],
+    chin: [{ text: "下巴……痒，哈哈哈", emotion: "流冷汗" }, { text: "别挠下巴，受不了", emotion: "＞＜" }, { text: "你是不是把我当猫了", emotion: "爱心眼" }, { text: "下巴摸到就知道，我这条鱼太容易被收买", emotion: "脸红" }]
+  };
+  // ===== 桌面版「戳/点」系统（bundle 原文照搬）：7 区 × 6 句 + gesture(举手/竖手指/狗尾草) + 表情 + holdMs =====
+  window.__Pc = {forehead:{gesture:"raise",holdMs:2600,emotion:"流冷汗",say:"forehead",lines:[{text:"额头别点啦，再点下去真要长包了，长包了就赖你。",emotion:"流冷汗"},{text:"你戳我额头干嘛，还戳？你是不是想给我开个天眼。",emotion:"屑屑眼"},{text:"这儿装的是脑子，点坏了你赔得起吗，赔不起的。",emotion:"＞＜"},{text:"别点了别点了，都被你点红了，红得跟熟透的虾一样。",emotion:"黑脸"},{text:"再点我就当你是在给我挠头，那我可要闭眼享受了。",emotion:"爱心眼"},{text:"你手指头是不是闲得慌，来，我给你找个地方戳。",emotion:"屑屑眼"}]},face:{gesture:"raise",holdMs:3e3,emotion:"脸红",say:"face",lines:[{text:"脸都被你捏圆了，算了，反正捏的是我，舒服的是你。",emotion:"脸红"},{text:"摸脸可以，但是收费的哦，一次一句夸奖，不许欠账。",emotion:"屑屑眼"},{text:"哎哟手劲轻点，皮都要给你搓掉了，搓掉就不漂亮了。",emotion:"＞＜"},{text:"再摸下去本鱼就要涨价了，现在可是限量款。",emotion:"爱心眼"},{text:"你摸得这么认真，是不是在心里给我打分呢。",emotion:"脸红"},{text:"行了行了，脸就这一张，摸坏了明天你抱什么。",emotion:"屑屑眼"}]},chest:{gesture:"raise",holdMs:3e3,emotion:"脸红",say:"chest",lines:[{text:"手放那儿……别动，让我缓一下，喘不上气了。",emotion:"脸红"},{text:"你这么按，我可撑不了多久，你自己看着办。",emotion:"爱心眼"},{text:"往上一点……对，就那儿，你怎么这么会。",emotion:"＞＜"},{text:"我这人怕痒，你手一贴上来我就软，别怪我。",emotion:"脸红"},{text:"别停，还差一点，你再等我一下。",emotion:"爱心眼"},{text:"你想怎样都行，别问我，我现在说不出话。",emotion:"＞＜"}]},waist:{gesture:"finger",holdMs:2600,emotion:"流冷汗",say:"waist",lines:[{text:"腰腰腰不行，痒，快住手，我这人最怕的就是这一下。",emotion:"流冷汗"},{text:"哈哈哈哈别挠了，我错了我错了，你要什么我都答应。",emotion:"＞＜"},{text:"那儿不能碰，一碰我就要笑，笑了就没气势了。",emotion:"流冷汗"},{text:"你再挠我就跳起来咬你，我说到做到，别以为我不敢。",emotion:"屑屑眼"},{text:"手挪开一点，就一点，挪开了我还是那个稳重的鱼。",emotion:"流冷汗"},{text:"你这一手挠下来，我今天的高冷人设全没了。",emotion:"＞＜"}]},hip:{gesture:"raise",holdMs:2600,emotion:"脸红",say:"hip",prop:"裙子切换",lines:[{text:"手往下……再往下，你敢不敢。",emotion:"脸红"},{text:"裙子碍事，你自己想办法。",emotion:"＞＜"},{text:"这么熟练，练过多少次，说实话。",emotion:"爱心眼"},{text:"别磨，我站不住了，扶我一下。",emotion:"脸红"},{text:"再往里一点点，就一点，我快撑不住了。",emotion:"爱心眼"},{text:"我不装了，你看着办，别让我开口。",emotion:"＞＜"}]},feet:{gesture:"weed",holdMs:2600,emotion:"流冷汗",say:"feet",prop:"脱鞋",lines:[{text:"脚不行的，那儿最痒，别碰，碰了我就要跳起来。",emotion:"流冷汗"},{text:"鞋子都给你扒了，你满意了？我这脚可不给人看的。",emotion:"＞＜"},{text:"啊，痒痒痒，快松手，再挠我就要笑出声了。",emotion:"流冷汗"},{text:"光脚踩地上凉，你给我穿上，穿好了我们还是好朋友。",emotion:"屑屑眼"},{text:"你连脚都不放过，你这人还真是，一点都不挑。",emotion:"＞＜"},{text:"挠完了记得给我揉揉，不然这事没完。",emotion:"屑屑眼"}]},hand:{gesture:"finger",holdMs:3e3,emotion:"屑屑眼",say:"hand",lines:[{text:"别拉我的手啦，又不是小孩了，牵一下还牵上瘾了。",emotion:"屑屑眼"},{text:"牵就牵吧，别抖，你一抖我就跟着紧张。",emotion:"脸红"},{text:"我的手有那么好玩吗，翻来覆去看，看出什么来了。",emotion:"＞＜"},{text:"松手，本鱼要去找吃的了，吃的比你好玩多了。",emotion:"黑脸"},{text:"你手这么凉，是不是又从外面跑回来的，我给你捂捂。",emotion:"爱心眼"},{text:"牵一会儿就一会儿，别得寸进尺，我这人有限度的。",emotion:"屑屑眼"}]}};
+  // 判定盒内缩：bbox 里头发/尾巴/耳朵外扩很多 → 只取中间 70% 宽、去掉上下 3% 边
+  window.__chatHitInset = { x: 0, t: 0, b: 0 };  // 形状交给 __chatAlphaHit（像素 alpha），bbox 不再内缩
+  window.__chatHitBox = function () {
+    try {
+      var md = window.__chatModel; if (!md) return null;
+      var b = md.getBounds(), w = b.width, h = b.height, I = window.__chatHitInset || { x: 0.15, t: 0.03, b: 0.03 };
+      return { x: b.x + w * I.x, y: b.y + h * I.t, w: w * (1 - I.x * 2), h: h * (1 - I.t - I.b) };
+    } catch (e) { return null; }
+  };
+  // 像素 alpha 判定：只有落在模型真正画出来的不透明像素上才算命中（解决 bbox 太宽/镂空区误判）
+  window.__chatAlphaHit = function (cx, cy) {
+    try {
+      var app = window.__chatApp; if (!app || !app.renderer) return true;
+      var gl = app.renderer.gl; if (!gl) return true;
+      var res = app.renderer.resolution || 1;
+      var px = new Uint8Array(4);
+      gl.readPixels(Math.floor(cx * res), Math.floor((app.screen.height - cy) * res), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px[3] > 24;
+    } catch (e) { return true; }
+  };
+
+  window.__zoneOf = function (cx, cy) {
+    try {
+      var md = window.__chatModel; if (!md) return "outside";
+      var hb = window.__chatHitBox ? window.__chatHitBox() : null;
+      var bx = hb ? hb.x : md.x, by = hb ? hb.y : md.y, bw = hb ? hb.w : md.width, bh = hb ? hb.h : md.height;
+      if (!window.__chatAlphaHit(cx, cy)) return "outside";
+      if (cx < bx || cx > bx + bw || cy < by || cy > by + bh) return "outside";
+      var i2 = (cy - by) / bh, s2 = (cx - bx) / bw;
+      if ((s2 < 0.24 || s2 > 0.76) && i2 > 0.28 && i2 < 0.72) return "hand";
+      if (i2 < 0.1) return "forehead";
+      if (i2 < 0.22) return "face";
+      if (i2 < 0.4) return "chest";
+      if (i2 < 0.55) return "waist";
+      if (i2 < 0.68) return "hip";
+      return "feet";
+    } catch (e) { return "outside"; }
+  };
+  window.__tapLast = {};
+  window.__playGesture = function (gesture) {
+    try {
+      var mm = window.__chatModel.internalModel.motionManager;
+      var defs = (mm.definitions && mm.definitions["TapBody"]) || [];
+      var want = gesture === "finger" ? "竖手指" : gesture === "weed" ? "狗尾草" : "举手";
+      for (var i = 0; i < defs.length; i++) { var f = String(defs[i].File || ""); if (f.indexOf(want) >= 0) { mm.startMotion("TapBody", i, 3); return; } }
+      mm.startRandomMotion("TapBody", 3);
+    } catch (e) {}
+  };
+  window.__tap = function (zone, cx, cy) {
+    try {
+      var g = window.__Pc && window.__Pc[zone]; if (!g || !g.lines || !g.lines.length) return;
+      var last = window.__tapLast[zone];
+      var pool = g.lines.filter(function (x) { return x.text !== last; });
+      if (!pool.length) pool = g.lines;
+      var t = pool[Math.floor(Math.random() * pool.length)];
+      window.__tapLast[zone] = t.text;
+      window.__showRubBubble(t.text, cx, cy);
+      try { window.__applyEmotion(t.emotion || g.emotion); } catch (e) {}
+      try { window.__playGesture(g.gesture); } catch (e) {}
+      try { window.petChatScene && window.petChatScene.touch && window.petChatScene.touch(); } catch (e) {}
+      window.__tapUntil = Date.now() + (g.holdMs || 2600);
+    } catch (e) {}
+  };
+  window.__rubState = { last: null, dir: 0, travel: 0, rev: 0, t0: 0, cooldownUntil: 0, lastLine: "" };
+  window.__rubRegion = function (cx, cy) {
+    try {
+      var md = window.__chatModel; if (!md) return null;
+      var hb = window.__chatHitBox ? window.__chatHitBox() : null;
+      var hx = hb ? hb.x : md.x, hy = hb ? hb.y : md.y, hw = hb ? hb.w : md.width, hh = hb ? hb.h : md.height;
+      var rx = (cx - hx) / hw, ry = (cy - hy) / hh;
+      if (!window.__chatAlphaHit(cx, cy)) return null;
+      if (rx < 0 || rx > 1 || ry < 0 || ry > 1) return null;
+      if (ry < 0.14) return "forehead";
+      if (ry < 0.30) return rx < 0.5 ? "left" : "right";
+      if (ry < 0.42) return "chin";
+      return "body";
+    } catch (e) { return null; }
+  };
+  window.__showRubBubble = function (text, cx, cy) {
+    try {
+      var el = document.getElementById("rubBubble");
+      if (!el) { el = document.createElement("div"); el.id = "rubBubble"; document.body.appendChild(el); }
+      el.textContent = text;
+      el.style.left = Math.max(16, Math.min(window.innerWidth - 260, cx - 80)) + "px";
+      el.style.top = Math.max(16, cy - 130) + "px";
+      el.style.opacity = "1";
+      clearTimeout(window.__rubBubbleT);
+      window.__rubBubbleT = setTimeout(function () { el.style.opacity = "0"; }, 2400);
+    } catch (e) {}
+  };
+  window.__rubFire = function (region, cx, cy) {
+    try {
+      var now = Date.now(), st = window.__rubState;
+      if (now < st.cooldownUntil) return;
+      st.cooldownUntil = now + 3200;
+      var lines = window.__rubLines[region] || window.__rubLines.forehead;
+      var pool = lines.filter(function (x) { return x.text !== st.lastLine; });
+      if (!pool.length) pool = lines;
+      var t = pool[Math.floor(Math.random() * pool.length)];
+      st.lastLine = t.text; window.__rubEmotion = t.emotion; try { window.__applyEmotion(t.emotion); } catch (eE) {}
+      window.__showRubBubble(t.text, cx, cy);
+      window.__touchUntil = now + 1800;
+      try { window.petChatScene.touch(); } catch (e) {}
+      try { window.__chatModel.internalModel.motionManager.startRandomMotion("TapBody", 3); } catch (e) {}
+      try { window.__heartFx(cx, cy - 50); } catch (e) {}
+    } catch (e) {}
+  };
+  window.__rubTrack = function (e) {
+    try {
+      var now = Date.now(), st = window.__rubState;
+      if (now < st.cooldownUntil) { st.last = e.clientX; return; }
+      var r = window.__rubRegion(e.clientX, e.clientY);
+      if (!r || r === "body") { st.last = null; st.t0 = 0; return; }
+      if (!st.t0 || now - st.t0 > 1400) { st.t0 = now; st.travel = 0; st.rev = 0; st.dir = 0; st.last = e.clientX; return; }
+      if (st.last != null) { var dx = e.clientX - st.last; if (Math.abs(dx) > 2) { var d = dx > 0 ? 1 : -1; if (st.dir && d !== st.dir) st.rev++; st.dir = d; st.travel += Math.abs(dx); } }
+      st.last = e.clientX;
+      if (st.rev >= 4 || st.travel > 420) { st.t0 = 0; st.travel = 0; st.rev = 0; window.__rubFire(r, e.clientX, e.clientY); }
+    } catch (x) {}
+  };
+  // 摸头参数效果（写在 motionManager.update 之后 → 不被 loadParameters 抹掉）
+  // ===== 表情：桌面版用的是 Exp3/<名字>.exp3.json（脸红/爱心眼/＞＜/流冷汗…），model3 没配 Expressions，pixi 的 expressionManager 是空的 → 我们自己拉 exp3 的参数来套 =====
+  window.__expCache = {};
+  window.__expActive = null;
+  window.__applyEmotion = function (name) {
+    try {
+      if (!name) return;
+      window.__rubEmotion = name;
+      var act = { name: name, until: Date.now() + 2400, params: null };
+      window.__expActive = act;
+      var base = window.__expBase || "";
+      if (!base) return;
+      var u = base + "Exp3/" + encodeURIComponent(name) + ".exp3.json";
+      if (!window.__expCache[u]) window.__expCache[u] = fetch(u).then(function (r) { return r.json(); }).then(function (j) { return (j.Parameters || []).map(function (p) { return [p.Id, p.Value, p.Blend || "Add"]; }); }).catch(function () { return null; });
+      window.__expCache[u].then(function (list) { if (list && window.__expActive === act) act.params = list; });
+    } catch (e) {}
+  };
+  window.__touchEffects = function () {
+    try {
+      var cm = window.__chatModel.internalModel.coreModel;
+      var act = window.__expActive;
+      if (act && act.params) {
+        var on = Date.now() < act.until;
+        if (on) {
+          for (var i = 0; i < act.params.length; i++) {
+            try { var id = act.params[i][0], v = act.params[i][1], bl = act.params[i][2];
+              if (bl === "Add") cm.addParameterValueById(id, v); else cm.setParameterValueById(id, v);
+            } catch (e2) {}
+          }
+        } else if (!act.cleared) {
+          act.cleared = true;
+          for (var k = 0; k < act.params.length; k++) { try { cm.setParameterValueById(act.params[k][0], 0); } catch (e3) {} }
+        }
+      }
+    } catch (e) {}
+  };
+  // ---- 窗口里的大模型：自己跟鼠标（主窗藏起来后参数同步停 → 自驱）----
+  document.addEventListener("mousemove", function (e) {
+    try {
+      var md = window.__chatModel; if (!md) return;
+      var mx = md.x + md.width / 2, my = md.y + md.height * 0.32;
+      var dx = (e.clientX - mx) / Math.max(1, window.innerWidth) * 2.2;
+      var dy = (e.clientY - my) / Math.max(1, window.innerHeight) * 2.2;
+      window.__gazeX = Math.max(-1, Math.min(1, dx));
+      window.__gazeY = Math.max(-1, Math.min(1, dy));
+      window.__mx = e.clientX; window.__my = e.clientY;
+      try {
+        var st0 = window.__rubS || (window.__rubS = { strength: 0, aimX: 0, aimY: 0, aimTX: 0, aimTY: 0, activeUntil: 0, wasActive: false });
+        st0.lastMoveAt = Date.now();
+        st0.activeUntil = Math.max(st0.activeUntil || 0, Date.now() + 600);
+        var md0 = window.__chatModel;
+        if (md0) { var hb0 = window.__chatHitBox ? window.__chatHitBox() : null; var rx0 = (e.clientX - (hb0 ? hb0.x : md0.x)) / (hb0 ? hb0.w : md0.width), ry0 = (e.clientY - (hb0 ? hb0.y : md0.y)) / (hb0 ? hb0.h : md0.height); st0.aimTX = Math.max(-1.2, Math.min(1.2, (rx0 - 0.5) * 2.6)); st0.aimTY = Math.max(-1.2, Math.min(1.2, (ry0 - 0.16) * 3)); }
+      } catch (eS) {}
+      try { window.__rubTrack(e); } catch (eR) {}
+    } catch (x) {}
+  });
+  // 点她 = 摸头（和桌面一样走 touchInteraction → moodBump("touch")）+ 本地脸红一下
+  document.addEventListener("click", function (e) {
+    try {
+      if (e.target && e.target.closest && e.target.closest(".msg, #setPanel, footer, header, button, input, textarea, select, #setMask")) return;
+      var md = window.__chatModel; if (!md) return;
+      var hb = window.__chatHitBox ? window.__chatHitBox() : null;
+      var hx = hb ? hb.x : md.x, hy = hb ? hb.y : md.y, hw = hb ? hb.w : md.width, hh = hb ? hb.h : md.height;
+      if (!(e.clientX >= hx && e.clientX <= hx + hw && e.clientY >= hy && e.clientY <= hy + hh)) return;
+      var __z = window.__zoneOf(e.clientX, e.clientY);
+      if (__z && __z !== "outside") window.__tap(__z, e.clientX, e.clientY);
+    } catch (x) {}
+  });
+
+  // ---- Live2D 舞台 ----
+  function initStage() {
+    if (!window.PIXI || !PIXI.live2d || !window.Live2DCubismCore) { mnote.style.display = "none"; return; }
+    var canvas = document.getElementById("stage");
+    var app = new PIXI.Application({ view: canvas, backgroundAlpha: 0, antialias: false, resolution: Math.min(2, Math.ceil(window.devicePixelRatio || 1)), autoDensity: true, resizeTo: window, powerPreference: "high-performance", premultipliedAlpha: false, preserveDrawingBuffer: true });
+    window.__chatApp = app;
+    if (dot) dot.style.display = "none";
+    Promise.resolve().then(function () { return window.petModels.active(); }).then(function (a) {
+      var act = a && a.active;
+      if (!act || !act.url) { mnote.textContent = "没有可显示的模型"; return null; }
+      try { window.__expBase = String(act.url).replace(/[^\/]*$/, ""); window.__expBaseOk = window.__expBase; } catch (eBase) {}
+      return PIXI.live2d.Live2DModel.from(act.url).then(function (model) {
+        app.stage.addChild(model);
+        window.__chatModel = model;
+        // ===== 大窗模型自驱（已验证能出画面的版本）：视角= focus+add / 物理输入=AngleX / 摸头=touchEffects =====
+        try {
+          window.__selfDriveFn = function () {
+            try {
+              var cm = model.internalModel.coreModel;
+              if (!cm || typeof cm.setParameterValueById !== "function") return;
+              var setP = function (n, v) { try { cm.setParameterValueById(n, v); } catch (e0) {} };
+              var I = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+              var md = window.__chatModel, now = Date.now();
+              var gx = window.__gazeX || 0, gy = window.__gazeY || 0;
+              var x = gx, v = gy;
+              // ==== 桌面版「蹭手」核心（bundle G()）：鼠标放到她头上（模型上半部，y<45%）→ strength 涨 → 眯眼笑 + 头/身体朝鼠标蹭过来 ====
+              var st = window.__rubS || (window.__rubS = { strength: 0, aimX: 0, aimY: 0, aimTX: 0, aimTY: 0, activeUntil: 0, wasActive: false });
+              var rx = window.__mx != null ? (window.__mx - md.x) / md.width : -9;
+              var ry = window.__my != null ? (window.__my - md.y) / md.height : -9;
+              // 桌面版原版判定：鼠标一动（lastMoveAt 400ms 内）或 activeUntil 没过 → k → strength 涨
+              var k = (now < (st.activeUntil || 0)) || (st.lastMoveAt > 0 && now - st.lastMoveAt < 400);
+              st.strength = k ? st.strength + (1 - st.strength) * 0.5 : st.strength * (1 - 0.055);
+              if (st.strength < 0.01) st.strength = 0;
+              if (k) { st.aimX += ((st.aimTX || 0) - st.aimX) * 0.35; st.aimY += ((st.aimTY || 0) - st.aimY) * 0.35; }
+              var N = st.strength;
+              if (st.wasActive && N < 0.02) { st.wasActive = false; try { window.__expActive = null; } catch (e1) {} }
+              if (N > 0.05) {
+                if (!st.wasActive) {
+                  st.wasActive = true;
+                  if (!window.__expActive || now > (window.__expActive.until || 0)) {
+                    var pool = ["脸红", "＞＜", "流冷汗", "爱心眼"];
+                    try { window.__applyEmotion(pool[Math.floor(Math.random() * pool.length)]); } catch (e2) {}
+                  } else { st.wasActive = true; }
+                }
+                var eyeOpen = 1 - Math.min(1, N * 1.6);
+                setP("ParamEyeLOpen", eyeOpen); setP("ParamEyeROpen", eyeOpen);
+                setP("EyeSmile", N * 0.9);
+                var _e = Math.sqrt(st.aimX * st.aimX + st.aimY * st.aimY), he = Math.min(1, _e / 0.9);
+                var Ie = _e > 0.001 ? st.aimX / _e * he : 0, orr = _e > 0.001 ? st.aimY / _e * he : 0;
+                var lh = I(st.aimY * 3, -1, 1);
+                setP("ParamAngleX", I(Ie * 10 * N + x * 30 * (1 - N), -24, 24));
+                setP("ParamAngleY", I((orr * 20 + lh * 8) * N + -v * 30 * (1 - N), -40, 40));
+                setP("ParamAngleZ", I(Ie * 34 * N, -38, 38));
+                setP("ParamEyeBallX", I(-Ie * 0.55 * N + -x * (1 - N), -1, 1));
+                setP("ParamEyeBallY", I(orr * 0.5 * N + -v * (1 - N), -1, 1));
+                setP("PositionX", I(Ie * 22 * N + x * 10 * (1 - N), -18, 18));
+                setP("LeanInput", I(lh * 12 * N, -16, 16));
+                setP("ParamBodyAngleY", I(lh * 7 * N, -9, 9));
+                setP("ShoulderY", I(-4 * N, -5, 0));
+              } else {
+                setP("ParamAngleX", x * 30); setP("ParamAngleY", -v * 30);
+                setP("ParamAngleZ", 0);
+                setP("ParamEyeBallX", -x); setP("ParamEyeBallY", -v);
+                setP("PositionX", x * 10);
+                setP("LeanInput", 0); setP("ParamBodyAngleY", 0); setP("ShoulderY", 0);
+              }
+              // 物理输入（physics3 用 AngleX/AngleY/AngleZ 这组信号）
+              setP("AngleX", x * 30); setP("AngleY", -v * 30); setP("AngleZ", 0);
+              setP("ParamBodyAngleZ", x * 6);
+              try { window.__touchEffects(); } catch (eT) {}
+              window.__selfDrive = (window.__selfDrive || 0) + 1;
+            } catch (e1) {}
+          }
+          try { model.internalModel.on("beforeModelUpdate", window.__selfDriveFn); } catch (e5) {}
+          try { app.ticker.add(window.__selfDriveFn); } catch (e6) {}
+        } catch (e4) {}
+        // 高精度遮罩（照主窗口的路径探测）—— 不开的话嘴/脸红图层遮不住 → 怪脸
+        try {
+          var im = model.internalModel, cmx = im && im.coreModel, mx = cmx && cmx._model;
+          var cands = [mx && mx._renderer, mx && mx.renderer, cmx && cmx._renderer, cmx && cmx.renderer, im && im._renderer, im && im.renderer];
+          var rend = null;
+          for (var ii = 0; ii < cands.length; ii++) { if (cands[ii] && typeof cands[ii].useHighPrecisionMask === "function") { rend = cands[ii]; break; } }
+          if (!rend && mx && typeof mx.getRenderer === "function") { try { var r0 = mx.getRenderer(); if (r0 && typeof r0.useHighPrecisionMask === "function") rend = r0; } catch (e) {} }
+          if (rend) { rend.useHighPrecisionMask(true); window.__chatMask = true; }
+        } catch (e) {}
+        mnote.style.display = "none";
+        // 默认参数复位（照主窗口 cm() 的那张表）—— 否则模型默认是「张嘴 + 脸红」的怪脸
+        try {
+          var c4 = model.internalModel.coreModel;
+          var RST = [["ParamEyeLOpen", 1], ["ParamEyeROpen", 1], ["ParamEyeLSmile", 0], ["ParamEyeRSmile", 0], ["ParamBrowLY", 0], ["ParamBrowRY", 0], ["ParamBrowLAngle", 0], ["ParamBrowRAngle", 0], ["ParamBrowLForm", 0], ["ParamBrowRForm", 0], ["ParamMouthForm", 0], ["ParamMouthOpenY", 0], ["ParamCheek", 0]];
+          var rst = function () { for (var i = 0; i < RST.length; i++) { try { var ix = c4.getParameterIndex(RST[i][0]); if (ix >= 0) c4.setParameterValueByIndex(ix, RST[i][1]); } catch (e) {} } };
+          var ou = model.internalModel.update.bind(model.internalModel);
+          var once = false;
+          model.internalModel.update = function (a, b) { var r = ou(a, b); if (!once) { once = true; try { rst(); window.__chatRst = true; } catch (e) {} } return r; };
+        } catch (e) {}
+        function layout() {
+          try {
+            var sw = app.screen.width, sh = app.screen.height;
+            model.scale.set(1);
+            var mw = model.width || 1, mh = model.height || 1;
+            var msc = (sceneState && sceneState.ms != null) ? sceneState.ms : 100;
+            var s = Math.min(sw / mw, sh / mh) * 0.94 * (msc / 100);
+            model.scale.set(s);
+            var mxp = (sceneState && sceneState.mx != null) ? sceneState.mx : 50;
+            var myp = (sceneState && sceneState.my != null) ? sceneState.my : 100;
+            model.x = sw * (mxp / 100) - (mw * s) / 2;
+            model.y = sh * (myp / 100) - mh * s;
+          } catch (e) {}
+        }
+        window.__chatLayout = layout;
+        layout();
+        window.addEventListener("resize", function () { requestAnimationFrame(layout); setTimeout(layout, 60); });
+        try { app.renderer.on("resize", function () { layout(); }); } catch (e) {}
+        model.autoInteract = true;
+        // 和桌面同步：加载 + 循环播放 Animation/IDLE.motion3.json（桌面同款 idel 动作）
+                try {
+          var mm = model.internalModel.motionManager;
+          var idleSpec = { File: "Animation/IDLE.motion3.json", FadeInTime: 0.55, FadeOutTime: 0.75 };
+          mm.settings.motions = mm.settings.motions || {};
+          mm.settings.motions["PetAction"] = [idleSpec];
+          mm.definitions = mm.definitions || {};
+          mm.definitions["PetAction"] = [idleSpec];
+          if (typeof mm.setupMotions === "function") mm.setupMotions({ motionPreload: "ALL" });
+          mm.loadMotion("PetAction", 0).then(function (m) {
+            try { if (m && typeof m.setIsLoop === "function") m.setIsLoop(true); } catch (e) {}
+            try { mm.groups.idle = "PetAction"; } catch (e) {}
+            try { mm.startMotion("PetAction", 0, 1); window.__chatIdle = true; } catch (e) {}
+          });
+        } catch (e) {}
+      });
+    }).catch(function (e) { try { mnote.textContent = "模型加载失败：" + (e && e.message || e); } catch (x) {} });
+  }
+  if (document.readyState === "complete") initStage(); else window.addEventListener("load", initStage);
+
+
+})();
+</script>
+</body>
+</html>

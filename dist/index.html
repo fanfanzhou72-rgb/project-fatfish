@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <!-- PWA：手机浏览器「添加到主屏幕」用 -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0a0f18" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="大肥鱼" />
+  <link rel="apple-touch-icon" href="./boot/portrait-512.webp" />
+  <title>Project Fatfish 肥鱼计划</title>
+  <!-- Cubism 4 运行时：必须早于任何 live2d 代码加载，否则模型加载器直接抛错、整页白屏 -->
+  <script src="./live2dcubismcore.min.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+    body:active { cursor: grabbing; }
+    /* 注意：这里不能加 -webkit-app-region: drag。
+       它会把窗口内所有指针事件吞掉，渲染进程一次 pointerdown 都收不到，
+       点击和拖动全废（pet-run.log 里 pointerdown = 0 次就是证据）。
+       拖动改由 src/main.ts 用 pointer 事件 + IPC setBounds 手动实现。 */
+    canvas {
+      display: block;
+      background: transparent;
+    }
+  </style>
+  <script>
+    // 浏览器里跑（没有 Electron preload 桥）时，body 需要一层底色 ——
+    // 桌面版窗口是 transparent，透明才能穿透点击；浏览器里透明就是一片白。
+    // 这里用「有没有 window.pet 判断」，但 preload 注入时机不定，所以延迟到 DOMContentLoaded 后。
+    window.addEventListener("DOMContentLoaded", function () {
+      // 用协议判断（main.ts 的 stub 会让 window.pet 恒为真，不能用它判断）
+      var isElectron = location.protocol === "file:" || navigator.userAgent.indexOf("Electron") >= 0;
+      if (!isElectron) {
+        document.documentElement.style.background = "#0a0f18";
+        document.body.style.background = "radial-gradient(120% 90% at 50% 0%, #14203a 0%, #0a0f18 55%, #05070c 100%)";
+        document.body.setAttribute("data-platform", "web");
+      }
+    });
+  </script>
+  <style id="pwa-loading-style">
+    #pwa-loading {
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      background: radial-gradient(120% 90% at 50% 0%, #14203a 0%, #0a0f18 55%, #05070c 100%);
+      font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: rgba(235, 245, 255, .92);
+      transition: opacity .5s ease;
+    }
+    #pwa-loading.gone { opacity: 0; pointer-events: none; }
+    #pwa-loading .ring {
+      width: 54px; height: 54px;
+      border-radius: 50%;
+      border: 3px solid rgba(100, 200, 255, .18);
+      border-top-color: #64c8ff;
+      animation: pwaSpin 1s linear infinite;
+      box-shadow: 0 0 24px rgba(100, 200, 255, .35);
+    }
+    @keyframes pwaSpin { to { transform: rotate(360deg); } }
+    #pwa-loading .t { letter-spacing: .18em; text-indent: .18em; font-weight: 500; }
+    #pwa-loading .s {
+      font-size: 12px;
+      color: rgba(200, 220, 240, .55);
+      letter-spacing: .04em;
+      text-align: center;
+      max-width: 78vw;
+      line-height: 1.7;
+    }
+    #pwa-loading .bar {
+      width: min(46vw, 260px);
+      height: 2px;
+      border-radius: 2px;
+      background: rgba(100, 200, 255, .12);
+      overflow: hidden;
+      position: relative;
+    }
+    #pwa-loading .bar::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 34%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, transparent, #64c8ff, transparent);
+      animation: pwaFlow 1.8s cubic-bezier(.45, 0, .55, 1) infinite;
+    }
+    @keyframes pwaFlow { 0% { left: -34%; } 100% { left: 100%; } }
+  </style>
+  <script type="module" crossorigin src="./assets/main-nss0YHwL.js"></script>
+</head>
+<body>
+  <div id="pwa-loading">
+    <div class="ring"></div>
+    <div class="t">正在唤醒大肥鱼</div>
+    <div class="bar"></div>
+    <div class="s">第一次打开需要下载模型（约 24MB）<br>服务器带宽有限，可能要等几分钟<br>加载过一次之后就会缓存下来</div>
+  </div>
+  <script>
+    // 注册 Service Worker（只在 http/https 下有效，file:// 会静默失败）
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js").catch(function (e) {
+          console.log("[sw] 注册失败（不影响使用）", e);
+        });
+      });
+    }
+  </script>
+  <script>
+    // ============================================================================
+    // 运行时探针：把状态写进 document.title，手机端用 uiautomator 就能直接读到。
+    // 浏览器里没有 DevTools 控制台，这是唯一能看到「卡在哪一步」的办法。
+    // 桌面版也会跑，但只改 title，不影响任何功能。
+    // ============================================================================
+    (function () {
+      var t0 = Date.now();
+      var log = [];
+      window.__probe = function (m) {
+        log.push(Math.round((Date.now() - t0) / 1000) + "s:" + m);
+        try { document.title = "[" + log.join("|") + "]"; } catch (e) {}
+      };
+      __probe("boot");
+      window.addEventListener("error", function (e) {
+        var tg = e.target;
+        if (tg && tg.tagName) __probe("RES:" + tg.tagName + ":" + ((tg.src || tg.href || "").split("/").pop() || ""));
+        else __probe("ERR:" + (e.message || "?").slice(0, 60));
+      }, true);
+      window.addEventListener("unhandledrejection", function (e) {
+        var r = e.reason;
+        __probe("REJ:" + String((r && r.message) || r).slice(0, 60));
+      });
+      // 前 60 秒每 3 秒报一次关键状态
+      var n = 0;
+      var iv = setInterval(function () {
+        n++;
+        __probe("t" + n * 3 + " P" + (window.PIXI ? 1 : 0) + "C" + (window.Live2DCubismCore ? 1 : 0) + "p" + (window.__pet ? 1 : 0) + "v" + (document.querySelector("canvas") ? 1 : 0));
+        if (n >= 20) clearInterval(iv);
+      }, 3000);
+    })();
+  </script>
+  <script>
+    // 把错误显示到加载遮罩上（浏览器里没控制台，用户/开发者只能看页面）
+    (function () {
+      function show(kind, msg) {
+        try {
+          var el = document.getElementById("pwa-loading");
+          if (!el) return;
+          var box = document.getElementById("pwa-err");
+          if (!box) {
+            box = document.createElement("div");
+            box.id = "pwa-err";
+            box.style.cssText = "margin-top:16px;max-width:82vw;padding:10px 14px;border-radius:10px;background:rgba(120,20,30,.6);border:1px solid rgba(255,120,120,.35);font:11px/1.5 ui-monospace,Consolas,monospace;color:#ffd9d9;text-align:left;white-space:pre-wrap;word-break:break-all;max-height:36vh;overflow:auto;";
+            el.appendChild(box);
+          }
+          box.textContent += "[" + kind + "] " + msg + "\n";
+        } catch (e) {}
+      }
+      window.addEventListener("error", function (e) {
+        var t = e.target;
+        if (t && t.tagName && (t.tagName === "SCRIPT" || t.tagName === "LINK" || t.tagName === "IMG")) {
+          show("资源", (t.src || t.href || "").split("/").slice(-2).join("/"));
+        } else {
+          show("错误", (e.message || "?") + " @ " + (e.filename || "").split("/").pop() + ":" + (e.lineno || 0));
+        }
+      }, true);
+      window.addEventListener("unhandledrejection", function (e) {
+        var r = e.reason;
+        show("拒绝", String((r && r.message) || r).slice(0, 120));
+      });
+    })();
+  </script>
+
+  <script>
+    // ---------------------------------------------------------------------------
+    // 0.4.10 · 拖 zip 换模型 —— 先预览再导入（Wuwiii live2d-zip-loader + live2d-preview）
+    //   1) 把 .zip 拖到角色身上 → zipPreview → 弹预览卡片（缩略图 + 贴图/动作/表情/大小）
+    //   2) 「导入」→ zipCommit；「取消」→ zipCancel
+    // ---------------------------------------------------------------------------
+    (function () {
+      if (window.__pfZipDrop) return;
+      window.__pfZipDrop = true;
+
+      var tip = null, tipTimer = 0;
+      function toast(msg, bad) {
+        try {
+          if (!tip) {
+            tip = document.createElement("div");
+            tip.id = "pf-zip-toast";
+            tip.style.cssText = "position:fixed;left:50%;top:12%;transform:translateX(-50%);" +
+              "padding:9px 14px;border-radius:12px;font:13px/1.45 -apple-system,'Microsoft YaHei',system-ui,sans-serif;" +
+              "background:rgba(10,18,32,.92);color:#e6f2ff;border:1px solid rgba(100,200,255,.35);" +
+              "box-shadow:0 10px 32px rgba(0,0,0,.5);z-index:2147483001;pointer-events:none;max-width:80vw;" +
+              "white-space:pre-wrap;word-break:break-word;text-align:center;";
+            document.body.appendChild(tip);
+          }
+          tip.style.borderColor = bad ? "rgba(255,110,120,.55)" : "rgba(100,200,255,.35)";
+          tip.style.color = bad ? "#ffd0d6" : "#e6f2ff";
+          tip.textContent = msg;
+          tip.style.display = "block";
+          clearTimeout(tipTimer);
+          tipTimer = setTimeout(function () { try { tip.style.display = "none"; } catch (e) {} }, bad ? 6000 : 4000);
+        } catch (e) {}
+      }
+
+      var card = null;
+      function closeCard() { try { if (card && card.parentNode) card.parentNode.removeChild(card); } catch (e) {} card = null; }
+
+      function showPreview(pv) {
+        closeCard();
+        card = document.createElement("div");
+        card.id = "pf-zip-card";
+        card.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);" +
+          "width:min(360px,86vw);background:rgba(12,20,34,.96);color:#e6f2ff;" +
+          "border:1px solid rgba(100,200,255,.35);border-radius:16px;box-shadow:0 18px 60px rgba(0,0,0,.6);" +
+          "padding:14px;z-index:2147483002;font:13px/1.5 -apple-system,'Microsoft YaHei',system-ui,sans-serif;" +
+          "user-select:none;-webkit-user-select:none;";
+        var img = pv.thumb ? '<img src="' + pv.thumb + '" style="width:100%;height:150px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,.04);margin-bottom:10px">' : "";
+        card.innerHTML = img +
+          '<div style="font-weight:600;font-size:14px;margin-bottom:4px;word-break:break-all">' + (pv.name || "未命名模型") + "</div>" +
+          '<div style="font-size:11.5px;color:#9fb4cf;line-height:1.7">' +
+            "贴图 " + (pv.textures ? pv.textures.length : 0) + " 张" +
+            (pv.textures && pv.textures[0] && pv.textures[0].w ? "（" + pv.textures[0].w + "×" + pv.textures[0].h + "）" : "") +
+            " · 动作 " + (pv.motionCount || 0) + " · 表情 " + (pv.expressionCount || 0) +
+            " · " + (pv.sizeMB || "?") + " MB" +
+          "</div>" +
+          '<div style="display:flex;gap:8px;margin-top:12px">' +
+            '<button id="pf-zip-yes" style="flex:1;padding:8px 0;border:none;border-radius:10px;background:linear-gradient(135deg,#7fd7ff,#6f8bff);color:#0b1220;font-weight:700;font-size:13px;cursor:pointer">导入</button>' +
+            '<button id="pf-zip-no" style="flex:1;padding:8px 0;border:none;border-radius:10px;background:rgba(255,255,255,.1);color:#cfdcee;font-size:13px;cursor:pointer">取消</button>' +
+          "</div>";
+        document.body.appendChild(card);
+        var yes = document.getElementById("pf-zip-yes"), no = document.getElementById("pf-zip-no");
+        if (no) no.onclick = function () { closeCard(); try { window.petModels.zipCancel(pv.id); } catch (e) {} };
+        if (yes) yes.onclick = function () {
+          yes.disabled = true; yes.textContent = "导入中…";
+          window.petModels.zipCommit(pv.id).then(function (r) {
+            closeCard();
+            if (r && r.ok) toast("✓ 已导入「" + ((r.model && (r.model.label || r.model.id)) || pv.name) + "」\n打开控制台 → 模型 → 选它", false);
+            else toast("✗ " + String((r && r.error) || "导入失败"), true);
+          }).catch(function (err) { closeCard(); toast("✗ " + String((err && err.message) || err), true); });
+        };
+      }
+
+      function zipPathOf(f) {
+        try { if (window.petModels && window.petModels.pathForFile) return window.petModels.pathForFile(f) || ""; } catch (e) {}
+        return (f && f.path) || "";
+      }
+
+      ["dragenter", "dragover"].forEach(function (ev) {
+        window.addEventListener(ev, function (e) {
+          try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+          try { if (e.dataTransfer) e.dataTransfer.dropEffect = "copy"; } catch (x) {}
+        }, false);
+      });
+
+      window.addEventListener("drop", function (e) {
+        try { e.preventDefault(); e.stopPropagation(); } catch (x) {}
+        var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!f) return;
+        var p = zipPathOf(f);
+        if (!p) { toast("拿不到文件路径 —— 请确认是从资源管理器里拖进来的", true); return; }
+        if (/\.zip$/i.test(f.name || "")) {
+          if (window.petPlugins && typeof window.petPlugins.install === "function") {
+            window.petPlugins.install(p).then(function (r) {
+              if (r && r.ok) { toast("✓ 插件已安装：" + (r.name || r.id) + (r.enabled ? "（已启用）" : "（未启用）"), false); try { window.__petBubble && window.__petBubble.show && window.__petBubble.show("插件装好了：" + (r.name || r.id)); } catch (x) {} return; }
+              if (!(r && r.notPlugin)) { toast("✗ " + String((r && r.error) || "装插件失败"), true); return; }
+              if (!window.petModels || !window.petModels.zipPreview) { toast("这个版本没有 zip 预览接口", true); return; }
+              toast("正在解压 " + f.name + " …");
+              window.petModels.zipPreview(p).then(function (pv) { if (pv && pv.ok) { try { if (tip) tip.style.display = "none"; } catch (x) {} showPreview(pv); } else toast("✗ " + String((pv && pv.error) || "预览失败"), true); }).catch(function (err) { toast("✗ " + String((err && err.message) || err), true); });
+            }, function (err) { toast("✗ " + String((err && err.message) || err), true); });
+            return;
+          }
+          if (!window.petModels || !window.petModels.zipPreview) { toast("这个版本没有 zip 预览接口", true); return; }
+          toast("正在解压 " + f.name + " …");
+          window.petModels.zipPreview(p).then(function (pv) {
+            if (pv && pv.ok) { try { if (tip) tip.style.display = "none"; } catch (x) {} showPreview(pv); }
+            else toast("✗ " + String((pv && pv.error) || "预览失败"), true);
+          }).catch(function (err) { toast("✗ " + String((err && err.message) || err), true); });
+          return;
+        }
+        // 0.4.10 简化：文件夹 / .model3.json / .moc3 都行 —— 主进程自己往下找 .model3.json
+        if (!window.petModels || !window.petModels.importPath) { toast("这个版本没有导入接口", true); return; }
+        toast("正在导入 " + (f.name || "模型") + " …");
+        window.petModels.importPath(p).then(function (r) {
+          if (r && r.ok) toast("✓ 已导入「" + ((r.model && (r.model.label || r.model.id)) || f.name) + "」\n打开控制台 → 模型 → 选它", false);
+          else toast("✗ " + String((r && r.error) || "导入失败"), true);
+        }).catch(function (err) { toast("✗ " + String((err && err.message) || err), true); });
+      }, false);
+    })();
+  </script>
+
+<script>
+/* ===== 0.4.10 聊天窗增强（只给 #pet-dialog · 双击角色打开的那个；#pet-chat 保持原样） ===== */
+(function () {
+  if (window.__pcLive) return; window.__pcLive = true;
+  var st = document.createElement("style");
+  st.textContent =
+    ".pc-live{display:flex;align-items:flex-start;gap:6px;margin:6px 2px 2px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.08);font-size:11.5px;color:#c3d0e6;line-height:1.5;word-break:break-word}" +
+    ".pc-live .pc-spin{width:10px;height:10px;margin-top:3px;border-radius:50%;border:1.5px solid rgba(160,180,255,.35);border-top-color:#9fb6ff;animation:pcls .8s linear infinite;flex:0 0 auto}" +
+    "@keyframes pcls{to{transform:rotate(360deg)}}" +
+    ".pc-live.err{color:#ffb0b0;background:rgba(255,120,120,.12)}.pc-live.err .pc-spin{display:none}" +
+    ".pc-meta{margin:2px 4px 8px;font-size:10.5px;color:#6f7d99}" +
+    ".pc-think{margin:4px 2px 2px;padding:6px 10px;border-radius:10px;background:rgba(140,160,255,.1);font-size:11.5px;color:#c3d0e6}" +
+    ".pc-think summary{cursor:pointer;color:#9fb6ff}" +
+    ".pc-think .pc-think-b{margin-top:6px;white-space:pre-wrap;line-height:1.55;color:#a9b8d6;max-height:220px;overflow:auto}" +
+    "#pet-dialog .pd-x{display:none!important}" +
+    "#pet-dialog .pc-think{background:rgba(8,12,26,.28);color:#e6ecfa}" +
+    "#pet-dialog .pc-think summary{color:#cfe0ff}" +
+    "#pet-dialog .pc-think .pc-think-b{color:#d5deef}" +
+    "#pet-dialog .pc-live{background:rgba(8,12,26,.28);color:#e6ecfa}" +
+    "#pet-dialog .pc-meta{color:#b9c6de}";
+  document.head.appendChild(st);
+
+  var live = null, liveText = null, stepNo = 0, acc = 0, log = [];
+
+  function activeList() {
+    try {
+      if (document.body.dataset.petDialog === "open") {
+        var d = document.querySelector("#pet-dialog .pd-list"); if (d) return d;
+      }
+    } catch (e) {}
+    return null;   // 只管 pd；#pet-chat 不动
+  }
+  function ensureLive() {
+    if (live && live.parentNode) return live;
+    var list = activeList(); if (!list) return null;
+    live = document.createElement("div"); live.className = "pc-live";
+    live.innerHTML = '<span class="pc-spin"></span><span class="pc-live-t"></span>';
+    liveText = live.querySelector(".pc-live-t");
+    list.appendChild(live); list.scrollTop = list.scrollHeight;
+    return live;
+  }
+  function show(txt, err) { var el = ensureLive(); if (!el) return; el.classList.toggle("err", !!err); if (liveText) liveText.textContent = txt; var l = el.parentNode; if (l) l.scrollTop = l.scrollHeight; }
+  function hide() { if (live && live.parentNode) live.parentNode.removeChild(live); live = null; liveText = null; }
+
+  function init() {
+    var ai = window.petAi; if (!ai) return;
+    try {
+      ai.onProgress(function (d) {
+        if (!d) return;
+        var p = d.phase || "";
+        if (p === "turn_start") { acc = 0; stepNo = 0; log = []; show("开始处理…"); }
+        else if (p === "step_start") { stepNo = d.step || (stepNo + 1); log.push("第 " + stepNo + " 步 · 思考中…"); show("第 " + stepNo + " 步 · 思考中…"); }
+        else if (p === "thinking" && d.text) { var tx = String(d.text).replace(/\s+/g, " ").trim(); log.push("思考：" + tx); show("思考：" + tx.slice(0, 120)); }
+        else if (p === "step_end") { log.push("第 " + (d.step || stepNo) + " 步 · 完成"); show("第 " + (d.step || stepNo) + " 步 · 完成"); }
+        else if (p === "turn_end") { log.push("整理回复…"); show("整理回复…"); }
+      });
+      ai.onChunk(function (d) { if (d && d.delta) { acc += String(d.delta).length; if (live && liveText) liveText.textContent = "正在回复… " + acc + " 字"; } });
+      ai.onDone(function (d) {
+        try {
+          hide();
+          var list = activeList(); if (!list || !d) return;
+          if (log.length) {
+            var det = document.createElement("details");
+            det.className = "pc-think"; det.open = true;
+            var sum = document.createElement("summary");
+            sum.textContent = "思考过程 · " + stepNo + " 步 · " + (typeof d.ms === "number" ? (d.ms / 1000).toFixed(1) + "s" : "");
+            var bod = document.createElement("div"); bod.className = "pc-think-b"; bod.textContent = log.join("\n");
+            det.appendChild(sum); det.appendChild(bod);
+            list.appendChild(det);
+          }
+          var parts = [];
+          if (d.model) parts.push(d.model);
+          if (typeof d.ms === "number") parts.push((d.ms / 1000).toFixed(1) + "s");
+          var u = d.usage && (d.usage.total_tokens || d.usage.totalTokens || (d.usage.prompt_tokens && (d.usage.prompt_tokens + (d.usage.completion_tokens || 0))));
+          if (u) parts.push(u + " tokens");
+          if (parts.length) { var meta = document.createElement("div"); meta.className = "pc-meta"; meta.textContent = parts.join(" · "); list.appendChild(meta); }
+          list.scrollTop = list.scrollHeight;
+        } catch (e) {}
+      });
+      ai.onError(function (d) { show("出错了：" + ((d && d.message) || ""), true); setTimeout(function () { hide(); }, 5000); });
+    } catch (e) {}
+  }
+
+  if (!window.__pcCloseHook) {
+    window.__pcCloseHook = true;
+    try {
+      // pd 的 ✕ 去掉了 → 补全局 Esc（原来只有输入框聚焦时 Esc 才有效）
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && document.body.dataset.petDialog === "open") {
+          try { window.__petDialog && window.__petDialog.close(); } catch (x) {}
+        }
+      }, true);
+      // pd 开着时把 hover 钉成 true（窗口不穿透）
+      setInterval(function () {
+        try { if (document.body.dataset.petDialog === "open") window.pet.hover(true); } catch (x) {}
+      }, 250);
+    } catch (e) {}
+  }
+  (function boot() { if (document.getElementById("pet-chat")) init(); else setTimeout(boot, 300); })();
+})();
+</script>
+
+<script>
+/* 0.5.1 场景聊天窗：100% 同步 —— 在 core.update() 那一刻抓 509 个参数（已含 视线跟随/物理/表情/眨眼），发主进程转发给场景窗 */
+(function () {
+  function boot() {
+    try {
+      var p = window.__pet;
+      if (!p || !p.physics || typeof p.physics.core !== "function") { setTimeout(boot, 400); return; }
+      var core = p.physics.core(); if (!core || !core._model) { setTimeout(boot, 400); return; }
+      if (core.__syncWrapped) return;
+      core.__syncWrapped = true;
+      var orig = core.update.bind(core);
+      var n = 0;
+      core.update = function () {
+        n++;
+        if (n % 2 === 0) { try { window.pet.sendModelParams(Array.from(core._model.parameters.values)); } catch (e) {} }
+        return orig();
+      };
+    } catch (e) {}
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

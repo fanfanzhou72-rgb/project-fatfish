@@ -1,0 +1,20 @@
+{
+  "id": "world-eye",
+  "name": "看世界",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "定时用摄像头拍一张你眼前的世界，然后用自己的语气说一句。和「看屏幕吐槽」并列：一个看屏幕，一个看你身边。API 自己填，支持任意 OpenAI 兼容视觉端点。",
+  "author": "小虾仁",
+  "permissions": [
+    "camera",
+    "say",
+    "notify",
+    "config",
+    "menu",
+    "onEvent"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}

@@ -1,0 +1,75 @@
+{
+  "name": "desk-pet",
+  "productName": "Project Fatfish",
+  "version": "0.5.3",
+  "description": "Project Fatfish 肥鱼计划 · Live2D 桌面宠物 · 透明窗口 · 头部追踪 · Agent 内核",
+  "main": "electron/main.js",
+  "type": "module",
+  "author": "小虾仁",
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "koffi": "^3.3.7",
+    "pixi-live2d-display": "0.5.0-beta",
+    "pixi.js": "7.4.3",
+    "unzipper": "^0.12.5"
+  },
+  "build": {
+    "appId": "com.dafeiyu.pet",
+    "productName": "Project Fatfish",
+    "executableName": "DafeiyuPet",
+    "asar": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "!dist/assets/model/**",
+      "!dist/assets/model-2048/**",
+      "!dist/assets/*.bak*",
+      "electron/**/*",
+      "!electron/**/*.bak*",
+      "plugins/**/*",
+      "node_modules/**/*",
+      "package.json",
+      "!electron/dsh-sdk-bridge.mjs",
+      "!plugins/_bad-*"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor",
+        "to": "."
+      },
+      {
+        "from": "build/voice",
+        "to": "voice"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "project-fatfish-${version}-setup.exe",
+      "shortcutName": "大肥鱼桌宠",
+      "uninstallDisplayName": "Project Fatfish ${version}",
+      "createDesktopShortcut": true
+    },
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ]
+  },
+  "scripts": {
+    "build": "electron-builder --win --x64"
+  }
+}

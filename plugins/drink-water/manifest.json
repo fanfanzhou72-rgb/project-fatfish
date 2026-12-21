@@ -1,0 +1,18 @@
+{
+  "id": "drink-water",
+  "name": "喝水提醒",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "每隔一段时间弹一次系统通知，同时往聊天窗口推一句话。权限用到 notify / say / config / readState。",
+  "author": "小虾仁",
+  "permissions": [
+    "notify",
+    "say",
+    "config",
+    "readState"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}

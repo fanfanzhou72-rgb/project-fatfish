@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>大肥鱼</title>
+<script src="./live2dcubismcore.min.js"></script>
+<style>
+  /* 悬浮窗的界面样式全部写在这里。
+     为什么不放 JS：这个 WebView 里 Object.assign(el.style, ...) 和
+     el.style.setProperty(...) 都设不进去（试过很多遍，日志显示值是对的、
+     渲染就是不生效），而同文件 <style> 里的规则一定生效 —— 所以样式回到 CSS。 */
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    background: transparent;
+    user-select: none; -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    position: relative;
+  }
+
+  canvas { display: block; background: transparent; }
+
+
+  /* ---- 表情面板 ---- */
+  #ov-sheet {
+    position: fixed !important;
+    left: 5px !important;
+    right: 5px !important;
+    bottom: 54px !important;
+    top: auto !important;
+    max-height: 54% !important;
+    overflow-y: auto !important;
+    background: #101828 !important;
+    border: 1px solid rgba(100, 200, 255, .3) !important;
+    border-radius: 12px !important;
+    padding: 7px !important;
+    display: none !important;
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 5px !important;
+    z-index: 9 !important;
+  }
+  #ov-sheet.open { display: grid !important; }
+
+  #ov-sheet button {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    padding: 7px 2px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(100, 200, 255, .24) !important;
+    background: #182233 !important;
+    color: rgba(235, 245, 255, .95) !important;
+    font-size: 10.5px !important;
+    text-align: center !important;
+    line-height: 1.25 !important;
+    margin: 0 !important;
+    font-family: -apple-system, system-ui, sans-serif !important;
+    outline: none !important;
+    cursor: pointer !important;
+  }
+  #ov-sheet button:active { background: #1f3a55 !important; }
+</style>
+  <script type="module" crossorigin src="./assets/main-nss0YHwL.js"></script>
+</head>
+<body>
+  <div id="ov-sheet"></div>
+  <!-- 按钮条去掉了：改成「长按弹原生菜单」，更像电脑版的右键菜单 -->
+</body>
+</html>

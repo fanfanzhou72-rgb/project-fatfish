@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>大肥鱼 · 控制台</title>
+<style>
+  :root{
+    --tx:#f3f5ff; --dim:rgba(255,255,255,.58);
+    --glass:rgba(255,255,255,.075); --glass2:rgba(255,255,255,.13);
+    --line:rgba(255,255,255,.17);
+    --ac:#9d8bff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    display:flex;overflow:hidden;color:var(--tx);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+    background:
+      radial-gradient(900px 620px at 6% -12%, rgba(124,92,255,.42), transparent 62%),
+      radial-gradient(820px 560px at 96% 8%, rgba(0,196,255,.30), transparent 60%),
+      radial-gradient(780px 720px at 72% 108%, rgba(255,84,184,.26), transparent 62%),
+      linear-gradient(135deg,#0d0b24 0%,#1e1b49 46%,#141329 100%);
+    background-attachment:fixed;
+  }
+  body::before,body::after{
+    content:"";position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;
+  }
+  body::before{width:480px;height:480px;left:-140px;top:-160px;background:radial-gradient(circle,rgba(132,96,255,.6),transparent 70%);animation:f1 20s ease-in-out infinite alternate}
+  body::after{width:560px;height:560px;right:-180px;bottom:-220px;background:radial-gradient(circle,rgba(0,210,255,.42),transparent 70%);animation:f2 26s ease-in-out infinite alternate}
+  @keyframes f1{to{transform:translate(130px,90px) scale(1.12)}}
+  @keyframes f2{to{transform:translate(-120px,-90px) scale(1.08)}}
+  @media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+
+  nav{
+    position:relative;z-index:1;width:206px;flex-shrink:0;
+    display:flex;flex-direction:column;gap:4px;padding:22px 12px 16px;
+    background:rgba(255,255,255,.045);
+    backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+    border-right:1px solid var(--line);
+  }
+  .brand{padding:0 10px 16px}
+  .brand b{display:block;font-size:16.5px;letter-spacing:.01em;
+    background:linear-gradient(92deg,#9ec5ff,#c9a6ff 60%,#ffb3e6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 30px rgba(160,140,255,.35)}
+  .brand span{font-size:11px;color:var(--dim)}
+  nav button{
+    display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    padding:10px 14px;border:1px solid transparent;border-radius:12px;
+    background:transparent;color:var(--dim);font-size:13.5px;cursor:pointer;
+    transition:background .18s,color .18s,transform .18s,box-shadow .18s;
+  }
+  nav button:hover{background:rgba(255,255,255,.09);color:var(--tx);transform:translateX(2px)}
+  nav button.on{
+    background:linear-gradient(135deg,rgba(124,92,255,.95),rgba(64,170,255,.85));
+    color:#fff;border-color:rgba(255,255,255,.28);
+    box-shadow:0 10px 28px rgba(110,90,255,.45),inset 0 1px 0 rgba(255,255,255,.28);
+  }
+
+  main{position:relative;z-index:1;flex:1;padding:26px 32px;overflow-y:auto}
+  main::-webkit-scrollbar{width:10px}
+  main::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:8px}
+  h1{
+    margin:0 0 18px;font-size:29px;font-weight:650;letter-spacing:.02em;
+    background:linear-gradient(92deg,#d7c6ff,#9ec5ff 55%,#a8ffe8);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 44px rgba(150,130,255,.25);
+  }
+
+  .cards{display:grid;grid-template-columns:repeat(2,minmax(200px,1fr));gap:14px;max-width:800px}
+  .card{
+    background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:18px;padding:16px 18px;
+    box-shadow:0 12px 36px rgba(0,0,0,.30);
+    transition:transform .18s,background .18s,box-shadow .18s;
+  }
+  .card:hover{transform:translateY(-2px);background:var(--glass2);box-shadow:0 16px 44px rgba(0,0,0,.40)}
+  .card .k{font-size:12px;color:var(--dim);margin-bottom:4px}
+  .card .v{font-size:23px;font-weight:700;letter-spacing:.01em}
+  .card .v small{font-size:12px;color:var(--dim);font-weight:400;margin-left:6px}
+
+  .sec{margin:18px 0 8px;font-size:12px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase}
+  .row{
+    background:var(--glass);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--line);border-radius:12px;padding:9px 14px;
+    font-size:13px;display:flex;gap:10px;align-items:center;margin-bottom:7px;max-width:800px;
+    transition:background .18s,border-color .18s;
+  }
+  .row:hover{background:var(--glass2);border-color:rgba(255,255,255,.26)}
+  .row .grow{flex:1;min-width:0}
+  .row .sub{font-size:11.5px;color:var(--dim)}
+
+  button.btn{
+    border:1px solid var(--line);border-radius:10px;padding:6px 13px;font-size:12.5px;cursor:pointer;
+    background:rgba(255,255,255,.08);color:#e6ebff;
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    transition:background .18s,transform .18s,border-color .18s;white-space:nowrap;
+  }
+  button.btn:hover{background:rgba(255,255,255,.20);border-color:rgba(255,255,255,.34)}
+  button.btn:active{transform:scale(.97)}
+  button.btn.pri{background:linear-gradient(135deg,rgba(124,92,255,.92),rgba(64,170,255,.85));border-color:rgba(255,255,255,.3);color:#fff;box-shadow:0 6px 18px rgba(100,90,255,.35)}
+  button.btn.on{background:rgba(90,240,180,.18);border-color:rgba(90,240,180,.5);color:#c8ffe9}
+
+  .sl{display:flex;align-items:center;gap:10px;padding:7px 0;max-width:800px}
+  .sl .lb{width:96px;font-size:12.5px;color:var(--dim);flex-shrink:0}
+  .sl input[type=range]{flex:1;accent-color:#8fa5ff;height:22px}
+  .sl .vv{width:52px;text-align:right;font-size:12.5px}
+
+  .chips{display:flex;flex-wrap:wrap;gap:7px;max-width:800px}
+  .chip{
+    padding:5px 12px;border-radius:999px;font-size:12px;color:var(--dim);
+    background:rgba(255,255,255,.07);border:1px solid var(--line);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  }
+  .chip.on{background:rgba(140,150,255,.24);border-color:rgba(150,160,255,.6);color:#e8ecff}
+  .muted{color:var(--dim);font-size:12.5px}
+  .empty{color:var(--dim);padding:16px 0}
+
+  .toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(8px);
+    background:rgba(35,35,70,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--line);padding:9px 18px;border-radius:12px;font-size:13px;
+    opacity:0;transition:.22s;pointer-events:none;z-index:9;box-shadow:0 10px 30px rgba(0,0,0,.4);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  label.ck{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+  label.ck input{accent-color:#8fa5ff}
+
+  details>summary{list-style:none}
+  details>summary::before{content:"▸ ";opacity:.6}
+  details[open]>summary::before{content:"▾ "}
+  details>summary:hover{background:rgba(255,255,255,.07)}
+  .sk-item,.sk-use,.menu-act{transition:background .18s,transform .18s}
+  .sk-use:hover,.menu-act:hover{background:rgba(255,255,255,.2)!important;transform:translateY(-1px)}
+  input::placeholder{color:rgba(255,255,255,.35)}
+
+  /* ===== 互动增强 ===== */
+  button.btn{position:relative;overflow:hidden}
+  button.btn::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(110deg,transparent 28%,rgba(255,255,255,.30) 50%,transparent 72%);
+    transform:translateX(-130%);transition:transform .6s ease}
+  button.btn:hover::after{transform:translateX(130%)}
+  button.btn:hover{box-shadow:0 0 0 1px rgba(255,255,255,.16),0 6px 22px rgba(120,110,255,.35)}
+  button.btn.pri:hover{box-shadow:0 0 0 1px rgba(255,255,255,.28),0 9px 28px rgba(120,100,255,.55)}
+  button.btn.on:hover{box-shadow:0 0 0 1px rgba(120,255,200,.35),0 6px 20px rgba(80,220,170,.32)}
+  button.btn:active{transform:scale(.95)}
+  button:focus-visible{outline:2px solid rgba(160,170,255,.85);outline-offset:2px}
+  .ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.38);transform:scale(0);
+    animation:rip .5s ease-out forwards;pointer-events:none}
+  @keyframes rip{to{transform:scale(2.6);opacity:0}}
+
+  .card,.row{position:relative;overflow:hidden}
+  .card::after,.row::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    opacity:0;transition:opacity .25s;
+    background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.16),transparent 62%)}
+  .card:hover::after,.row:hover::after{opacity:1}
+
+  @keyframes viewin{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+  #c.viewin{animation:viewin .22s ease-out}
+  @keyframes h1in{from{opacity:0;letter-spacing:.08em}to{opacity:1;letter-spacing:.02em}}
+  h1.h1in{animation:h1in .3s ease-out}
+
+  nav button .icode{width:16px;text-align:center;opacity:.82;font-size:13.5px;flex-shrink:0}
+
+  #cursorGlow{position:fixed;left:0;top:0;width:360px;height:360px;border-radius:50%;pointer-events:none;z-index:0;
+    background:radial-gradient(circle,rgba(160,150,255,.20),transparent 64%);
+    transform:translate(-50%,-50%);transition:transform .08s linear,opacity .3s;opacity:.75;
+    mix-blend-mode:screen;will-change:transform}
+  @media (prefers-reduced-motion:reduce){
+    button.btn::after,.card::after,.row::after{transition:none}
+    #c.viewin,h1.h1in{animation:none}
+    #cursorGlow{display:none}
+  }
+
+
+  /* ===== 菜单页：两列卡片网格 ===== */
+  .mn-grid{display:grid;grid-template-columns:repeat(2,minmax(280px,1fr));gap:9px;max-width:860px;align-items:start}
+  .mn-card{background:var(--glass);border:1px solid var(--line);border-radius:12px;
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden;
+    transition:background .18s,border-color .18s,box-shadow .18s}
+  .mn-card summary{list-style:none;display:flex;align-items:center;gap:8px;
+    padding:10px 14px;font-size:13px;color:var(--tx);cursor:pointer}
+  .mn-card summary::-webkit-details-marker{display:none}
+  .mn-card summary::before{content:"▸";opacity:.55;font-size:11px}
+  .mn-card[open] summary::before{content:"▾"}
+  .mn-card summary:hover{background:rgba(255,255,255,.08)}
+  .mn-card[open]{border-color:rgba(160,150,255,.42);box-shadow:0 8px 26px rgba(80,70,200,.22)}
+  .mn-label{flex:1}
+  .mn-badge{font-size:11px;color:var(--dim);background:rgba(255,255,255,.07);border-radius:999px;padding:1px 8px}
+  .mn-body{padding:2px 8px 8px}
+  .mn-body .mleaf{display:block;width:100%;text-align:left;border:0;background:transparent;
+    color:#cdd6f5;padding:5px 10px;border-radius:7px;font-size:12.5px;cursor:pointer}
+  .mn-body .mleaf:hover{background:rgba(140,160,255,.14)}
+  .mn-body .mleaf.dis{opacity:.35;pointer-events:none}
+  .mn-flat{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--glass);
+    color:#cdd6f5;padding:10px 14px;border-radius:12px;font-size:13px;cursor:pointer}
+  .mn-flat:hover{background:rgba(255,255,255,.1)}
+  .mn-flat.dis{opacity:.35}
+  details.mn-sub>summary{list-style:none;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:7px;font-size:12.5px;cursor:pointer;color:#cdd6f5}
+  details.mn-sub>summary::-webkit-details-marker{display:none}
+  details.mn-sub>summary::before{content:"▸";opacity:.5;font-size:10px}
+  details.mn-sub[open]>summary::before{content:"▾"}
+  details.mn-sub>summary:hover{background:rgba(140,160,255,.14)}
+  details.mn-sub>div{padding-left:12px}
+  .mn-body .sl{padding:3px 4px}
+  .mn-body .sl .lb{width:84px;font-size:11.5px}
+  .mn-body .sl .vv{width:44px;font-size:11.5px}
+
+
+  /* 0.5.1 情绪值进度条 */
+  .moodbars { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:14px 26px; margin:10px 0 6px; padding:16px 18px; border-radius:16px; background:rgba(16,24,48,.35); border:1px solid rgba(255,255,255,.1); max-width:980px; }
+  .mb { display:flex; align-items:center; gap:10px; }
+  .mb-l { width:58px; font-size:14px; color:#e9eef7; flex:0 0 auto; }
+  .mb-t { flex:1; height:13px; border-radius:999px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .mb-t i { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,#6d8cff,#9b7bff); transition:width .3s; }
+  .mb.warn .mb-t i { background:linear-gradient(90deg,#ff9d5c,#ff6b6b); }
+  .mb-v { width:34px; text-align:right; font-size:14px; font-weight:600; color:#e9eef7; flex:0 0 auto; }
+
+  /* 记忆海 */
+  .msbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}
+  .msbar label{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:var(--dim);cursor:pointer;user-select:none}
+  .msbar input{accent-color:var(--ac)}
+  .msbar .msbtn{padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--tx);font-size:13px;cursor:pointer}
+  .msbar .msbtn:hover{background:var(--glass2)}
+  .mscnt{margin-left:auto;font-size:12px;color:var(--dim)}
+  .msWrap{position:relative;height:calc(100vh - 185px);min-height:420px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(1200px 700px at 50% 45%, #141a3a 0%, #0a0e20 55%, #05060f 100%)}
+  #msCv{width:100%;height:100%;display:block;cursor:grab}
+  #msCv.drag{cursor:grabbing}
+  .msTip{position:absolute;pointer-events:none;max-width:320px;padding:7px 10px;border-radius:10px;background:rgba(10,14,32,.92);border:1px solid var(--line);font-size:12px;line-height:1.45;color:var(--tx);display:none;z-index:5;white-space:pre-wrap}
+  .msDetail{position:absolute;right:14px;top:14px;width:min(380px,42%);max-height:calc(100% - 28px);overflow:auto;padding:12px 14px;border-radius:14px;background:rgba(10,14,32,.88);border:1px solid var(--line);backdrop-filter:blur(8px);font-size:13px;line-height:1.55;display:none;z-index:6;white-space:pre-wrap}
+  .msDetail h4{margin:0 0 6px;font-size:14px}
+  .msDetail .msx{position:absolute;right:10px;top:8px;cursor:pointer;color:var(--dim);font-size:16px}
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand"><b>Project Fatfish</b><span>大肥鱼 · 控制台</span></div>
+</nav>
+<main><h1 id="h">总览</h1><div id="c"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  var ST = { tab: "overview" };
+  var TABS = ["overview", "menu", "model", "voice", "phys", "face", "plug", "chat", "diary", "memorysea", "skill", "setting"];
+  var TITLES = { overview: "总览", menu: "菜单（全部功能）", model: "模型", voice: "语音", phys: "物理", face: "面捕", plug: "插件", chat: "对话", diary: "日记", memorysea: "记忆海", skill: "技能", setting: "设置" };
+  var ICONS = { overview: "◈", menu: "☰", model: "▣", voice: "♪", phys: "⚛", face: "☺", plug: "✦", chat: "✉", diary: "▤", memorysea: "✷", skill: "✧", setting: "⚙" };
+  var navEl = document.querySelector("nav"), el = document.getElementById("c"), h = document.getElementById("h");
+
+  function esc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var toastT = 0;
+  function toast(m) { var t = document.getElementById("toast"); if (!t) return; t.textContent = m; t.className = "toast show"; clearTimeout(toastT); toastT = setTimeout(function () { t.className = "toast"; }, 2600); }
+  function card(k, v, sub) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; }
+  function slider(label, value, min, max, step) { return '<div class="sl"><span class="lb">' + esc(label) + '</span><input type="range" data-lb="' + esc(label) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '"><span class="vv">' + value + '</span></div>'; }
+
+  async function loadStats() { try { ST.stats = await window.petConsole.stats(); } catch (e) {} }
+  async function refreshFor(t) {
+    try {
+      if (t === "overview" || t === "diary" || t === "skill") await loadStats();
+      if (t === "overview") {
+        ST.tts = await window.petTts.getConfig();
+        ST.face = await window.petFace.get();
+        ST.plugs = await window.petPlugins.list();
+        ST.active = await window.petModels.active();
+        var pg0 = await window.petPhysics.get(); ST.phys = (pg0 && pg0.physics) || {};
+      }
+      if (t === "chat") { var hh = await window.petAi.history(60); ST.hist = Array.isArray(hh) ? hh : ((hh && hh.messages) || []); }
+      if (t === "setting") ST.ai = await window.petAi.getSettings();
+      if (t === "model") { ST.mods = await window.petModels.list(); ST.active = await window.petModels.active(); }
+      if (t === "voice") { ST.tts = await window.petTts.getConfig(); await loadStats(); }
+      if (t === "phys") { var pg = await window.petPhysics.get(); ST.phys = (pg && pg.physics) || {}; }
+      if (t === "face") ST.face = await window.petFace.get();
+      if (t === "plug") ST.plugs = await window.petPlugins.list();
+      if (t === "menu" || t === "plug" || t === "voice" || t === "face" || t === "model" || t === "phys") {
+        var mm = await window.petConsole.menu();
+        ST.menuTree = (mm && mm.tree) || ST.menuTree || [];
+      }
+    } catch (e) {}
+  }
+  async function commit(tab) { await refreshFor(tab); render(tab); }
+
+  function findMenuByLabel(part) {
+    var hit = null;
+    (function walk(nodes) {
+      (nodes || []).forEach(function (it) {
+        if (!it || hit) return;
+        if (it.submenu) { walk(it.submenu); return; }
+        if (it.label && it.label.indexOf(part) >= 0 && it.id && it.enabled !== false) hit = it;
+      });
+    })(ST.menuTree || []);
+    return hit;
+  }
+  async function clickMenuLabel(part) {
+    var it = findMenuByLabel(part);
+    if (!it) { toast("找不到菜单项：" + part + "（可能没开）"); return; }
+    try { var r = await window.petConsole.menuClick(it.id); toast((r && r.ok !== false ? "已执行：" : "失败：") + it.label); }
+    catch (e) { toast(String(e.message)); }
+  }
+
+  var views = {
+    overview: function () {
+      var s = ST.stats || {}, act = ST.active && ST.active.active, t = ST.tts || {}, f = ST.face || {};
+      var ps = (ST.plugs && ST.plugs.plugins) || [];
+      var onPlug = ps.filter(function (p) { return p.enabled; }).length;
+      var f0 = s.face || {}, pr = f0.props || {}, names = Object.keys(pr).filter(function (k) { return pr[k]; });
+      var ph = ST.phys || {}, md = s.mood || {};
+      function num(v) { return (v === undefined || v === null) ? "?" : v; }
+      var bars = [["mood", "心情"], ["energy", "精力"], ["intimacy", "亲密度"], ["focus", "专注"], ["trust", "信任"]].map(function (p) {
+        var v = Math.max(0, Math.min(100, Number(md[p[0]]) || 0));
+        var warn = v < 25 ? " warn" : "";
+        return '<div class="mb' + warn + '"><span class="mb-l">' + p[1] + '</span><div class="mb-t"><i style="width:' + v + '%"></i></div><span class="mb-v">' + Math.round(v) + '</span></div>';
+      }).join("");
+      return '<div class="sec">情绪值</div><div class="moodbars">' + bars + '</div>'
+        + '<div class="sec">和你的记录</div><div class="chips">' + '<span class="chip">相处 ' + (s.days || 0) + ' 天</span><span class="chip">对话 ' + (s.chats || 0) + ' 次</span><span class="chip">日记 ' + ((s.diary || []).length) + ' 篇</span><span class="chip">技能 ' + ((s.skills || []).length) + ' 个</span>' + '</div>'
+        + '<div class="sec">聊天</div><div class="chips"><button class="btn" id="ov-chatscene">场景聊天（大窗）</button></div>'
+        + '<div class="sec">情绪 / 外观</div><div class="chips">'
+        + '<span class="chip">情绪 ' + esc(f0.emotion || "平常") + '</span>'
+        + '<span class="chip">装扮 ' + (names.length ? esc(names.join(" · ")) : "无") + '</span>'
+        + '<span class="chip">体型 ' + esc(f0.body || "默认体型") + '</span>'
+        + '<span class="chip">手势 ' + esc(f0.gesture || "default") + '</span>'
+        + '</div>'
+        + '<div class="sec">物理</div><div class="chips">'
+        + '<span class="chip">强度 ' + esc(num(ph.strength)) + '</span>'
+        + '<span class="chip">风力 ' + esc(num(ph.wind)) + '</span>'
+        + '<span class="chip">拖拽 ' + esc(num(ph.dragging)) + '</span>'
+        + '<span class="chip">帧率 ' + esc(num(ph.fps)) + '</span>'
+        + '<span class="chip">模式 ' + esc(ph.mode || "?") + '</span>'
+        + '<span class="chip">冻结 ' + (ph.freeze ? "是" : "否") + '</span>'
+        + '</div>'
+        + '<div class="sec">语音</div><div class="chips">'
+        + '<span class="chip">音色 ' + (t.rvcEnabled ? "RVC" : "直出") + '</span>'
+        + '<span class="chip">语速 ' + esc(num(t.speed)) + '</span>'
+        + '<span class="chip">音量 ' + esc(num(t.volume)) + '</span>'
+        + '<span class="chip">口型幅度 ' + esc(num(t.mouthGain)) + '</span>'
+        + '<span class="chip">点击朗读 ' + (t.speakClick ? "开" : "关") + '</span>'
+        + '</div>'
+        + (s.activities && s.activities.length ? '<div class="sec">正在</div><div class="chips"><span class="chip">' + esc(s.activities.join(" · ")) + '</span></div>' : '')
+        + '<div class="sec">当前状态</div><div class="cards">'
+        + card("当前模型", esc(act ? (act.label || act.id) : "?"), "")
+        + card("语音", t.enabled ? "开" : "关", t.rvcEnabled ? "RVC" : "直出")
+        + card("插件", onPlug + " / " + ps.length, "启用")
+        + card("面捕", f.enabled ? "开" : "关", "")
+        + '</div>'
+        + '<div class="sec">版本</div><div class="chips"><span class="chip">v' + esc(s.version || "?") + '</span></div>';
+    },
+        menu: function () {
+      function countLeaves(nodes) {
+        var n = 0;
+        (nodes || []).forEach(function (it) { if (!it) return; n += it.submenu ? countLeaves(it.submenu) : 1; });
+        return n;
+      }
+      function leafHtml(it) {
+        if (it.type === "slider") {
+          return '<div class="sl"><span class="lb">' + esc(it.label || "") + '</span><input type="range" data-mid="' + it.id + '" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.value + '"><span class="vv">' + it.value + esc(it.unit || "") + '</span></div>';
+        }
+        var pre = it.checked ? (it.type === "radio" ? "● " : "✓ ") : "";
+        return '<button class="mleaf' + (it.enabled === false ? " dis" : "") + '" data-mid="' + it.id + '">' + pre + esc(it.label || "") + '</button>';
+      }
+      function subHtml(nodes) {
+        return (nodes || []).map(function (it) {
+          if (!it) return "";
+          if (it.submenu) return '<details class="mn-sub"><summary>' + esc(it.label || "") + '</summary><div>' + subHtml(it.submenu) + '</div></details>';
+          return leafHtml(it);
+        }).join("");
+      }
+      var out = '<div class="row" style="gap:8px;max-width:860px"><span class="muted" style="flex:1">原来右键菜单里的全部功能 —— 点一下就等于点菜单</span>' +
+        '<button class="btn" id="mn-open">全部展开</button><button class="btn" id="mn-close">全部收起</button></div>';
+      out += '<div class="mn-grid">';
+      (ST.menuTree || []).forEach(function (it) {
+        if (!it || it.type === "separator") return;
+        if (it.submenu) {
+          out += '<details class="mn-card"><summary><span class="mn-label">' + esc(it.label || "") + '</span><span class="mn-badge">' + countLeaves(it.submenu) + '</span></summary><div class="mn-body">' + subHtml(it.submenu) + '</div></details>';
+        } else if (it.type === "slider") {
+          out += '<div class="mn-card"><div class="mn-body">' + leafHtml(it) + '</div></div>';
+        } else {
+          var pre = it.checked ? (it.type === "radio" ? "● " : "✓ ") : "";
+          out += '<button class="mn-flat mleaf' + (it.enabled === false ? " dis" : "") + '" data-mid="' + it.id + '">' + pre + esc(it.label || "") + '</button>';
+        }
+      });
+      out += '</div>';
+      return out;
+    },
+    model: function () {
+      var ms = (ST.mods && ST.mods.models) || [];
+      var act = ST.active && ST.active.active ? ST.active.active.id : "";
+      var rows = ms.map(function (m) {
+        var on = m.id === act;
+        return '<div class="row"><div class="grow"><div>' + esc(m.label || m.id) + (on ? ' <span class="chip on">当前</span>' : '') + '</div><div class="sub">' + (m.ok ? ((m.sizeMB || 0) + "MB · " + (m.textures || []).length + " 张贴图") : (m.error || "不可用")) + '</div></div>' +
+          (on ? '' : '<button class="btn" data-switch="' + esc(m.id) + '" ' + (m.ok ? '' : 'disabled') + '>切换</button>') + '</div>';
+      }).join("");
+      return '<div class="sec">模型库</div>' + (rows || '<div class="empty">没有模型</div>') +
+        '<div class="sec">导入</div>' +
+        '<div class="muted" style="margin-bottom:8px">也可以把 <b>.zip</b> / <b>模型文件夹</b> / <b>.model3.json</b> 直接拖到桌宠身上 —— 选到上一级文件夹也行（会自动往下找 3 层）</div>' +
+        '<div class="row"><div class="grow">模型文件夹（.model3.json + .moc3）</div><button class="btn pri" id="m-import">选文件夹…</button></div>' +
+        '<div class="row"><div class="grow">模型 zip（拖到主窗口也能导入）</div><button class="btn pri" id="m-zip">选 zip…</button></div>' +
+        '<div class="row" style="gap:6px"><button class="btn" data-ml="打开模型库文件夹">打开模型库文件夹</button><button class="btn" data-ml="管理已导入的模型">管理已导入的模型…</button></div>';
+    },
+    voice: function () {
+      var t = ST.tts || {};
+      var ter = (ST.stats && ST.stats.ttsError) || "";
+      var ttip = ter ? '<div class="row" style="color:#ffb0b0">语音服务：' + esc(ter) + '（启动后会自动拉起，约 20~45 秒；也可点「启动语音服务」）</div>' : '';
+      return ttip + '<div class="sec">开关</div>' +
+        '<div class="row"><label class="ck"><input type="checkbox" id="v-enabled" ' + (t.enabled ? 'checked' : '') + '> 朗读聊天回复</label></div>' +
+        '<div class="row"><label class="ck"><input type="checkbox" id="v-click" ' + (t.speakClick ? 'checked' : '') + '> 点击角色时也念出来</label></div>' +
+        '<div class="row"><label class="ck"><input type="checkbox" id="v-rvc" ' + (t.rvcEnabled ? 'checked' : '') + '> 使用我的音色（RVC guanguanV1）</label></div>' +
+        '<div class="sec">音量 / 速度</div>' +
+        slider("说话速度", t.speed || 1.1, 0.5, 2, 0.05) +
+        slider("播放音量", t.volume == null ? 1 : t.volume, 0, 2, 0.05) +
+        slider("口型幅度", t.mouthGain == null ? 1 : t.mouthGain, 0.2, 2, 0.05) +
+        '<div class="sec">服务</div>' +
+        '<div class="row"><div class="grow">试听一句（走 9880 → RVC → 40k）</div><button class="btn pri" id="v-test">试听</button></div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ml="启动语音服务">启动语音服务</button><button class="btn" data-ml="检查语音服务">检查语音服务…</button><button class="btn" data-ml="选择参考音频">选择参考音频…</button><button class="btn" data-ml="设置语音引擎目录">设置语音引擎目录…</button></div>' +
+        '<div class="muted">refAudio: ' + esc(t.refAudio || "") + ' · <span id="v-probe">探测中…</span></div>';
+    },
+    phys: function () {
+      var p = ST.phys || {};
+      return '<div class="sec">物理</div>' +
+        slider("物理强度", p.strength == null ? 50 : p.strength, 0, 100, 1) +
+        slider("风力", p.wind == null ? 40 : p.wind, 0, 100, 1) +
+        slider("拖拽力度", p.dragging == null ? 50 : p.dragging, 0, 100, 1) +
+        '<div class="sec">解算</div>' +
+        '<div class="row"><span class="grow">解算帧率</span>' +
+        [0, 30, 60, 120].map(function (v) { return '<button class="btn' + (p.fps === v ? ' on' : '') + '" data-fps="' + v + '">' + (v === 0 ? "同步" : v + "Hz") + '</button>'; }).join("") + '</div>' +
+        '<div class="row"><label class="ck"><input type="checkbox" id="p-freeze" ' + (p.freeze ? 'checked' : '') + '> 冻结物理（调试）</label></div>' +
+        '<div class="row"><button class="btn" data-ml="恢复物理默认值">恢复物理默认值</button></div>';
+    },
+    face: function () {
+      var f = ST.face || {}; var cc = f.cfg || {};
+      var btn = function (key, v) { return '<button class="btn' + (Math.abs((cc[key] || 1.4) - v) < 0.01 ? ' on' : '') + '" data-gain="' + key + ':' + v + '">×' + v + '</button>'; };
+      return '<div class="sec">面捕</div>' +
+        '<div class="row"><label class="ck"><input type="checkbox" id="f-enabled" ' + (f.enabled ? 'checked' : '') + '> 开启面捕</label><span style="flex:1"></span><span class="muted">' + esc((f.state && f.state.label) || f.status || "") + '</span></div>' +
+        '<div class="row"><span class="grow">检测帧率</span>' + [15, 20, 30].map(function (v) { return '<button class="btn' + (cc.detectFps === v ? ' on' : '') + '" data-fps2="' + v + '">' + v + ' fps</button>'; }).join("") + '</div>' +
+        '<div class="row"><span class="grow">头部灵敏度</span>' + [0.6, 1.0, 1.4].map(function (v) { return btn("head", v); }).join("") + '</div>' +
+        '<div class="row"><span class="grow">口型灵敏度</span>' + [0.6, 1.0, 1.4].map(function (v) { return btn("mouth", v); }).join("") + '</div>' +
+        '<div class="row"><span class="grow">眼球灵敏度</span>' + [0.6, 1.0, 1.4].map(function (v) { return btn("eye", v); }).join("") + '</div>' +
+        '<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn" data-ml="校准中立位">校准中立位</button><button class="btn" data-ml="重新标定">重新标定</button><button class="btn" data-ml="查看面捕诊断">查看面捕诊断…</button></div>' +
+        '<div class="muted">' + esc(f.privacy || "") + '</div>';
+    },
+    plug: function () {
+      var ps = (ST.plugs && ST.plugs.plugins) || [];
+      if (!ps.length) return '<div class="empty">没有插件</div>';
+      var pn = (ST.menuTree || []).filter(function (x) { return x && x.label === "插件"; })[0];
+      var subs = (pn && pn.submenu) || [];
+      function actsFor(p) {
+        for (var i = 0; i < subs.length; i++) {
+          var s = subs[i];
+          if (s && s.submenu && (s.label || "").indexOf(p.name || p.id) >= 0) {
+            return (s.submenu || []).filter(function (x) { return x && x.label && !x.submenu && x.enabled !== false; });
+          }
+        }
+        return [];
+      }
+      return '<div class="sec">插件 ' + ps.length + ' 个</div>' +
+        '<div class="row" style="gap:6px"><button class="btn" id="pl-scan">重新扫描</button><button class="btn" id="pl-dir">打开插件目录</button><button class="btn" id="pl-log">查看插件日志</button></div>' +
+        ps.map(function (p) {
+          var acts = actsFor(p).map(function (a) { return '<button class="btn menu-act" data-mid="' + esc(a.id) + '">' + esc(a.label) + '</button>'; }).join(" ");
+          return '<div class="row"><div class="grow"><div>' + esc(p.name || p.id) + ' <span class="muted" style="font-size:11px">v' + esc(p.version || "") + '</span></div>' +
+            '<div class="sub">' + esc((p.description || "").slice(0, 80)) + (p.description ? ' · ' : '') + esc(p.statusText || p.status || "") + (p.error ? " · " + esc(String(p.error).slice(0, 60)) : "") + '</div>' +
+            (acts ? '<div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">' + acts + '</div>' : '') +
+            '</div><button class="btn' + (p.enabled ? ' on' : '') + '" data-plug="' + esc(p.id) + '">' + (p.enabled ? "已启用" : "已停用") + '</button></div>';
+        }).join("");
+    },
+    chat: function () {
+      var hs = ST.hist || [];
+      var list = hs.length ? hs.map(function (x) {
+        var t = x.content || x.text || ""; if (typeof t !== "string") t = JSON.stringify(t);
+        return '<div class="row"><span style="flex-shrink:0;color:var(--ac);font-size:11px">' + esc(x.role || "") + '</span><span>' + esc(t).slice(0, 400) + '</span></div>';
+      }).join("") : '<div class="empty">还没有对话记录</div>';
+      return '<div class="row" style="gap:6px"><input id="chat-in" placeholder="和她说点什么…（回车发送）" style="flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:7px 10px;color:var(--tx);outline:none"><button class="btn pri" id="chat-send">发送</button></div>' +
+        '<div class="row" id="chat-live" style="display:none"><span class="sub" id="chat-reply"></span></div>' + list;
+    },
+    diary: function () {
+      var d = (ST.stats && ST.stats.diary) || [];
+      if (!d.length) return '<div class="empty">还没有日记</div>';
+      var body = "";
+      if (ST.diaryOpen) body = '<div class="row" style="display:block;max-height:420px;overflow:auto"><div style="font-weight:600;margin-bottom:6px">' + esc(ST.diaryOpen.date) + '</div><div class="sub" style="white-space:pre-wrap;font-size:12.5px">' + esc(ST.diaryOpen.text) + '</div></div>';
+      return body + d.map(function (x) {
+        return '<div class="row" data-date="' + esc(x.date) + '" style="cursor:pointer"><span style="color:#c7b3ff">' + esc(x.date) + '</span><span class="muted">' + Math.round((x.size || 0) / 1024) + ' KB · 点击看正文</span></div>';
+      }).join("");
+    },
+    setting: function () {
+      var s = ST.ai || {};
+      var inp = "width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:9px;padding:7px 10px;color:var(--tx);background:rgba(255,255,255,.05);font:inherit;outline:none";
+      return '<div class="sec">AI 设置（大肥鱼对话）</div>' +
+        '<div class="row" style="display:block"><div class="sub" style="margin-bottom:4px">API Key（只存本机配置，不进渲染进程）</div>' +
+        '<input id="ai-key" type="password" placeholder="' + esc(s.hasKey ? ("已设置（来源 " + (s.keySource || "config") + "）· 留空不改动") : "sk-…") + '" style="' + inp + '"></div>' +
+        '<div class="row" style="display:block"><div class="sub" style="margin-bottom:4px">接口地址 baseURL</div><input id="ai-url" value="' + esc(s.baseURL || "") + '" style="' + inp + '"></div>' +
+        '<div class="row" style="display:block"><div class="sub" style="margin-bottom:4px">模型</div><input id="ai-model" value="' + esc(s.model || "") + '" style="' + inp + '"></div>' +
+        '<div class="row" style="display:block"><div class="sub" style="margin-bottom:4px">人设（system prompt，留空用默认「大肥鱼」）</div><textarea id="ai-persona" style="' + inp + ';min-height:80px;resize:vertical">' + esc(s.personaIsDefault ? "" : (s.persona || "")) + '</textarea></div>' +
+        '<div class="row" style="gap:8px"><div class="grow"><div class="sub" style="margin-bottom:4px">温度</div><input id="ai-temp" type="number" step="0.05" min="0" max="2" value="' + (s.temperature == null ? 0.8 : s.temperature) + '" style="' + inp + '"></div>' +
+        '<div class="grow"><div class="sub" style="margin-bottom:4px">单条上限 tokens</div><input id="ai-max" type="number" step="50" min="50" value="' + (s.maxTokens == null ? 1200 : s.maxTokens) + '" style="' + inp + '"></div></div>' +
+        '<div class="row" style="gap:8px"><button class="btn pri" id="ai-save">保存</button><button class="btn" id="ai-clear">清空 API Key</button><span class="muted" id="ai-who">' + (s.hasKey ? "已配置 Key" : "还没配置 Key") + '</span></div>' +
+        '<div class="muted">思考模式固定关闭（thinking disabled）：桌宠要的是首字快。记忆库在本地 sqlite，Key 与记忆都不出本机。</div>';
+    },
+    skill: function () {
+      var s = (ST.stats && ST.stats.skills) || [];
+      if (!s.length) return '<div class="empty">没有技能</div>';
+      return '<div class="row"><input id="sk-q" placeholder="搜索技能（名字 / 描述）…" style="flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--tx);outline:none"></div>' +
+        '<div id="sk-list">' + s.map(function (k) {
+          var n = typeof k === "string" ? k : k.name;
+          var d = typeof k === "string" ? "" : (k.description || "");
+          var w = typeof k === "string" ? "" : (k.whenToUse || "");
+          return '<div class="row sk-item" data-desc="' + esc((n + " " + d + " " + w).toLowerCase()) + '"><div class="grow"><div style="font-weight:600">' + esc(n) + '</div>' +
+            (d ? '<div class="sub" style="margin-top:2px">' + esc(d).slice(0, 190) + '</div>' : '') +
+            (w ? '<div class="sub" style="color:#8fa7ff;margin-top:2px">' + esc(w).slice(0, 120) + '</div>' : '') +
+            '</div><button class="btn sk-use" data-name="' + esc(n) + '">在聊天用</button></div>';
+        }).join("") + '</div>';
+    }
+  };
+
+  views.memorysea = function () {
+    return '<div class="msWrap" id="msWrap"><iframe id="msFrame" src="memorysea/index.html" style="width:100%;height:100%;border:0;display:block;background:#05060b"></iframe></div>';
+  };
+
+  function render(tab) {
+    ST.tab = tab;
+    h.textContent = TITLES[tab] || tab;
+    el.innerHTML = (views[tab] || views.overview)();
+    el.classList.remove("viewin"); void el.offsetWidth; el.classList.add("viewin");
+    h.classList.remove("h1in"); void h.offsetWidth; h.classList.add("h1in");
+    [].forEach.call(navEl.querySelectorAll("button"), function (b) { b.className = b.getAttribute("data-tab") === tab ? "on" : ""; });
+    bind(tab);
+  }
+
+  function bind(tab) {
+    // 通用：菜单项按钮（data-ml）
+    [].forEach.call(el.querySelectorAll("[data-ml]"), function (b) {
+      b.onclick = function () { clickMenuLabel(b.getAttribute("data-ml")); };
+    });
+    // 通用：滑杆 → 设置
+    [].forEach.call(el.querySelectorAll("input[type=range]"), function (r) {
+      var lb = r.getAttribute("data-lb");
+      var vv = r.nextElementSibling;
+      if (lb) r.addEventListener("input", function () { if (vv) vv.textContent = r.value; });
+      if (lb) r.addEventListener("change", async function () {
+        var v = Number(r.value);
+        try {
+          if (lb === "说话速度") { await window.petTts.setConfig({ speed: v }); await commit("voice"); }
+          else if (lb === "播放音量") { await window.petTts.setConfig({ volume: v }); await commit("voice"); }
+          else if (lb === "口型幅度") { await window.petTts.setConfig({ mouthGain: v }); await commit("voice"); }
+          else if (lb === "物理强度") { await window.petPhysics.set({ strength: v }); await commit("phys"); }
+          else if (lb === "风力") { await window.petPhysics.set({ wind: v }); await commit("phys"); }
+          else if (lb === "拖拽力度") { await window.petPhysics.set({ dragging: v }); await commit("phys"); }
+        } catch (e) { toast("设置失败: " + e.message); }
+      });
+    });
+
+    if (tab === "menu") {
+      var mo = document.getElementById("mn-open"), mc = document.getElementById("mn-close");
+      if (mo) mo.onclick = function () { [].forEach.call(el.querySelectorAll("details.mn-card"), function (d) { d.open = true; }); };
+      if (mc) mc.onclick = function () { [].forEach.call(el.querySelectorAll("details.mn-card"), function (d) { d.open = false; }); };
+      [].forEach.call(el.querySelectorAll(".mleaf"), function (b) {
+        b.onmouseenter = function () { b.style.background = "rgba(140,160,255,.12)"; };
+        b.onmouseleave = function () { b.style.background = "transparent"; };
+        b.onclick = async function () {
+          try { var r = await window.petConsole.menuClick(b.getAttribute("data-mid")); toast(r && r.ok !== false ? "已执行：" + b.textContent.replace(/^[●✓]\\s*/, "") : ("失败: " + (r && r.error || ""))); }
+          catch (e) { toast(String(e.message)); }
+          // 命令是异步走渲染进程 → uiState 上报的，点完立刻拉还是旧值（竞态）→ 延时 650ms 再重拉 + 重画（保留展开状态）
+          setTimeout(async function () { try { var op = [].map.call(el.querySelectorAll("details.mn-card"), function (d) { return d.open; }); var mmx = await window.petConsole.menu(); ST.menuTree = (mmx && mmx.tree) || ST.menuTree; render("menu"); [].forEach.call(el.querySelectorAll("details.mn-card"), function (d, i) { if (op[i]) d.open = true; }); } catch (e) {} }, 650);
+        };
+      });
+      [].forEach.call(el.querySelectorAll("input[data-mid]"), function (r) {
+        r.onchange = async function () { try { await window.petConsole.menuSlide(r.getAttribute("data-mid"), Number(r.value)); } catch (e) { toast(String(e.message)); } };
+      });
+    }
+    if (tab === "overview") {
+      var oc = document.getElementById("ov-chatscene");
+      if (oc) oc.onclick = function () { try { window.petConsole.openChatScene(); } catch (e) {} };
+    }
+    if (tab === "model") {
+      [].forEach.call(el.querySelectorAll('[data-switch]'), function (b) {
+        b.onclick = async function () {
+          b.disabled = true;
+          try { var r = await window.petModels.switchTo(b.getAttribute("data-switch")); toast(r && r.ok ? "已切换，正在重载模型…" : ("失败: " + (r && r.error || ""))); if (r && r.ok) setTimeout(function () { window.petModels.reload(); }, 400); }
+          catch (e) { toast(String(e.message)); }
+          b.disabled = false;
+        };
+      });
+      var im = document.getElementById("m-import"); if (im) im.onclick = function () { window.petModels.import(); };
+      var zp = document.getElementById("m-zip"); if (zp) zp.onclick = function () { window.petModels.importZipDialog(); };
+    }
+    if (tab === "voice") {
+      var ge = document.getElementById("v-enabled"), gc = document.getElementById("v-click"), gr = document.getElementById("v-rvc");
+      if (ge) ge.onchange = async function () { await window.petTts.setConfig({ enabled: ge.checked }); await commit("voice"); };
+      if (gc) gc.onchange = async function () { await window.petTts.setConfig({ speakClick: gc.checked }); await commit("voice"); };
+      if (gr) gr.onchange = async function () { await window.petTts.setConfig({ rvcEnabled: gr.checked }); await commit("voice"); };
+      var vt = document.getElementById("v-test");
+      if (vt) vt.onclick = async function () {
+        vt.disabled = true; vt.textContent = "合成中…";
+        try {
+          var r = await window.petTts.speak("你好呀，我是大肥鱼。");
+          if (r && r.ok && r.audio) { var au = new Audio("data:audio/wav;base64," + r.audio); try { au.volume = Math.min(1, (ST.tts && ST.tts.volume) || 1); } catch (e) {} au.play(); toast("试听 " + (r.ms || 0) + "ms"); }
+          else toast("合成失败: " + ((r && r.error) || "?"));
+        } catch (e) { toast(String(e.message)); }
+        vt.disabled = false; vt.textContent = "试听";
+      };
+  (async function () { try { var p = await window.petTts.probe(); var pe = document.getElementById("v-probe"); if (pe) pe.textContent = p && p.ok ? ("GPT-SoVITS 在线 " + p.ms + "ms") : ("服务不在线（点上面「启动语音服务」）"); } catch (e) {} })();
+    }
+    if (tab === "phys") {
+      [].forEach.call(el.querySelectorAll("[data-fps]"), function (b) { b.onclick = async function () { try { await window.petPhysics.set({ fps: Number(b.getAttribute("data-fps")) }); await commit("phys"); } catch (e) { toast(String(e.message)); } }; });
+      var pf = document.getElementById("p-freeze"); if (pf) pf.onchange = async function () { try { await window.petPhysics.set({ freeze: pf.checked }); await commit("phys"); } catch (e) { toast(String(e.message)); } };
+    }
+    if (tab === "face") {
+      var fe = document.getElementById("f-enabled"); if (fe) fe.onchange = async function () { try { await window.petFace.set({ enabled: fe.checked }); await commit("face"); } catch (e) { toast(String(e.message)); } };
+      [].forEach.call(el.querySelectorAll("[data-fps2]"), function (b) { b.onclick = async function () { try { await window.petFace.set({ detectFps: Number(b.getAttribute("data-fps2")) }); await commit("face"); } catch (e) { toast(String(e.message)); } }; });
+      [].forEach.call(el.querySelectorAll("[data-gain]"), function (b) {
+        b.onclick = async function () {
+          var p = b.getAttribute("data-gain").split(":");
+          var patch = {}; patch[p[0]] = Number(p[1]);
+          try { await window.petFace.set(patch); await commit("face"); } catch (e) { toast(String(e.message)); }
+        };
+      });
+    }
+    if (tab === "plug") {
+      [].forEach.call(el.querySelectorAll("[data-plug]"), function (b) {
+        b.onclick = async function () {
+          var id = b.getAttribute("data-plug");
+          var p = ((ST.plugs && ST.plugs.plugins) || []).filter(function (x) { return x.id === id; })[0];
+          try { if (p && p.enabled) await window.petPlugins.disable(id); else await window.petPlugins.enable(id); await commit("plug"); }
+          catch (e) { toast(String(e.message)); }
+        };
+      });
+      [].forEach.call(el.querySelectorAll(".menu-act"), function (b) {
+        b.onclick = async function () {
+          var mid = b.getAttribute("data-mid"); b.disabled = true;
+          try { var r = await window.petConsole.menuClick(mid); toast(r && r.ok !== false ? ("已执行：" + b.textContent) : ("失败: " + (r && r.error || ""))); }
+          catch (e) { toast(String(e.message)); }
+          b.disabled = false;
+        };
+      });
+      var sc = document.getElementById("pl-scan"); if (sc) sc.onclick = async function () { try { await window.petPlugins.rescan(); await commit("plug"); toast("已重新扫描"); } catch (e) { toast(String(e.message)); } };
+      var dr = document.getElementById("pl-dir"); if (dr) dr.onclick = function () { window.petPlugins.openDir(); };
+      var lg2 = document.getElementById("pl-log"); if (lg2) lg2.onclick = function () { window.petPlugins.openLog(); };
+    }
+    if (tab === "chat") {
+      var inp = document.getElementById("chat-in"), sb = document.getElementById("chat-send");
+      function doSend() {
+        var t = (inp.value || "").trim(); if (!t) return;
+        inp.value = "";
+        try { window.petAi.send("c" + Date.now().toString(36), t); toast("已发送"); } catch (e) { toast(String(e.message)); }
+      }
+      if (sb) sb.onclick = doSend;
+      if (inp) inp.onkeydown = function (e) { if (e.key === "Enter") doSend(); };
+    }
+    if (tab === "diary") {
+      [].forEach.call(el.querySelectorAll("[data-date]"), function (r) {
+        r.onclick = async function () {
+          try { var x = await window.petConsole.diaryRead(r.getAttribute("data-date")); if (x && x.ok) { ST.diaryOpen = { date: x.date, text: x.text }; render("diary"); } else toast("读不到: " + (x && x.error || "")); }
+          catch (e) { toast(String(e.message)); }
+        };
+      });
+    }
+    if (tab === "setting") {
+      var sv = document.getElementById("ai-save");
+      if (sv) sv.onclick = async function () {
+        var patch = {
+          baseURL: (document.getElementById("ai-url").value || "").trim(),
+          model: (document.getElementById("ai-model").value || "").trim(),
+          persona: (document.getElementById("ai-persona").value || "").trim(),
+          temperature: Number(document.getElementById("ai-temp").value),
+          maxTokens: Number(document.getElementById("ai-max").value),
+        };
+        var kv = (document.getElementById("ai-key").value || "").trim();
+        if (kv) patch.apiKey = kv;
+        try { var r = await window.petAi.setSettings(patch); ST.ai = r; toast("设置已保存"); await commit("setting"); }
+        catch (e) { toast("保存失败：" + String(e.message || e)); }
+      };
+      var cl = document.getElementById("ai-clear");
+      if (cl) cl.onclick = async function () {
+        try { var r = await window.petAi.setSettings({ clearKey: true }); ST.ai = r; toast("API Key 已清空"); await commit("setting"); }
+        catch (e) { toast(String(e.message || e)); }
+      };
+    }
+    if (tab === "skill") {
+      var q = document.getElementById("sk-q");
+      if (q) q.oninput = function () {
+        var v = q.value.trim().toLowerCase();
+        [].forEach.call(el.querySelectorAll(".sk-item"), function (r) { r.style.display = (!v || (r.getAttribute("data-desc") || "").indexOf(v) >= 0) ? "" : "none"; });
+      };
+      [].forEach.call(el.querySelectorAll(".sk-use"), function (b) {
+        b.onclick = function () {
+          try { var id = "sk" + Date.now().toString(36); window.petAi.send(id, "请用 " + b.getAttribute("data-name") + " 这个技能来帮我。"); toast("已发给大肥鱼：用「" + b.getAttribute("data-name") + "」技能"); }
+          catch (e) { toast(String(e.message)); }
+        };
+      });
+    }
+    if (tab === "memorysea") { try { initMemorySea(); } catch (e) {} }
+  }
+
+  // ==== 记忆海：3D 星海（Project Fatfish 自己的界面；数据来自 console:memorysea）====
+  var MS = null;
+  function msHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function msRand(seed) { var s = (seed || 1) >>> 0; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
+  function msKindName(k) { return k === "user" ? "他说的" : k === "ai" ? "她说的" : k === "fact" ? "记得的事" : k === "summary" ? "摘要" : "记忆文件"; }
+  function msColor(k) { return k === "user" ? "#8fb3ff" : k === "ai" ? "#c3a4ff" : k === "fact" ? "#ffd479" : k === "summary" ? "#6fe3c1" : "#8fa3c8"; }
+
+  function msLayout(data) {
+    var groups = data.groups || [], nodes = data.nodes || [], G = Math.max(1, groups.length);
+    var centers = {};
+    groups.forEach(function (g, i) {
+      var phi = Math.acos(1 - 2 * (i + 0.5) / G);
+      var theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      var inner = (g.id === "facts" || g.id === "sum");
+      var r0 = inner ? 0.28 : 1.0;
+      centers[g.id] = [Math.sin(phi) * Math.cos(theta) * r0, Math.cos(phi) * r0 * 0.7, Math.sin(phi) * Math.sin(theta) * r0];
+    });
+    var byG = {};
+    nodes.forEach(function (n) { (byG[n.g] = byG[n.g] || []).push(n); });
+    Object.keys(byG).forEach(function (gid) {
+      var arr = byG[gid], ct = centers[gid] || [0, 0, 0];
+      var R = Math.min(0.42, 0.10 + 0.075 * Math.sqrt(arr.length));
+      var rnd = msRand(msHash(gid) || 7);
+      arr.forEach(function (n) {
+        var u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+        var rad = R * Math.pow(rnd(), 0.45);
+        n.p = [ct[0] + s * Math.cos(th) * rad, ct[1] + u * rad * 0.8, ct[2] + s * Math.sin(th) * rad];
+      });
+    });
+    MS.groups = groups.map(function (g) { return { id: g.id, label: g.label, kind: g.kind, c: centers[g.id] || [0, 0, 0], n: (byG[g.id] || []).length }; });
+    MS.nodes = nodes;
+  }
+
+  function msProject(p, w, h) {
+    var cy = Math.cos(MS.rotY), sy = Math.sin(MS.rotY), cx = Math.cos(MS.rotX), sx = Math.sin(MS.rotX);
+    var x = p[0] * cy + p[2] * sy;
+    var z0 = -p[0] * sy + p[2] * cy;
+    var y = p[1] * cx - z0 * sx;
+    var z = p[1] * sx + z0 * cx;
+    var d = 3.2;
+    var k = Math.min(w, h) * 0.36 * MS.zoom;
+    var f = d / Math.max(0.6, d - z);
+    return { x: w / 2 + x * k * f, y: h / 2 - y * k * f, z: z, s: f, k: k };
+  }
+
+  function msShowDetail(n) {
+    var det = document.getElementById("msDetail"); if (!det) return;
+    det.style.display = "block"; det.innerHTML = "";
+    var x = document.createElement("span"); x.className = "msx"; x.textContent = "×";
+    x.onclick = function () { det.style.display = "none"; MS.sel = null; };
+    var h4 = document.createElement("h4"); h4.textContent = (n.title ? n.title + " · " : "") + msKindName(n.k);
+    var d = document.createElement("div"); d.textContent = n.text || "（空）";
+    det.appendChild(x); det.appendChild(h4); det.appendChild(d);
+  }
+
+  function msDraw() {
+    var cv = document.getElementById("msCv"); if (!cv) return;
+    var wrap = cv.parentNode, W = wrap.clientWidth, H = wrap.clientHeight; if (!W || !H) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    if (!MS.bgStars) { MS.bgStars = []; var rg = msRand(12345); for (var i = 0; i < 220; i++) MS.bgStars.push([rg(), rg(), rg() * 1.4 + 0.3, rg() * 0.5 + 0.15]); }
+    for (var i = 0; i < MS.bgStars.length; i++) { var bs = MS.bgStars[i]; g.globalAlpha = bs[3]; g.fillStyle = "#cdd6ff"; g.beginPath(); g.arc(bs[0] * W, bs[1] * H, bs[2], 0, 6.283); g.fill(); }
+    g.globalAlpha = 1;
+    var scr = [];
+    for (var i = 0; i < MS.nodes.length; i++) { var n = MS.nodes[i]; if (!MS.opts[n.k]) continue; scr.push([n, msProject(n.p, W, H)]); }
+    scr.sort(function (a, b) { return a[1].z - b[1].z; });
+    MS.screen = []; MS.pos = {};
+    for (var i = 0; i < scr.length; i++) { var q = scr[i]; MS.screen.push({ n: q[0], x: q[1].x, y: q[1].y, r: Math.max(7, 2.4 * q[1].s + 4) }); MS.pos[q[0].id] = q[1]; }
+    // 星团连线
+    for (var gi = 0; gi < MS.groups.length; gi++) {
+      var gg = MS.groups[gi]; if (!gg.n) continue;
+      var cp = msProject(gg.c, W, H);
+      g.strokeStyle = "rgba(157,139,255,0.09)"; g.lineWidth = 1;
+      for (var i = 0; i < scr.length; i++) { if (scr[i][0].g !== gg.id) continue; g.beginPath(); g.moveTo(cp.x, cp.y); g.lineTo(scr[i][1].x, scr[i][1].y); g.stroke(); }
+    }
+    // 星点
+    for (var i = 0; i < scr.length; i++) {
+      var n2 = scr[i][0], p2 = scr[i][1];
+      var rad = Math.max(1.2, 2.4 * p2.s);
+      g.globalAlpha = Math.max(0.18, Math.min(1, 0.4 + (p2.z + 1) * 0.4));
+      g.fillStyle = msColor(n2.k); g.beginPath(); g.arc(p2.x, p2.y, rad, 0, 6.283); g.fill();
+    }
+    g.globalAlpha = 1;
+    var hov = MS.hover || MS.sel;
+    if (hov && MS.pos[hov.id]) {
+      var hp = MS.pos[hov.id];
+      g.strokeStyle = "#ffffff"; g.globalAlpha = 0.9; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(hp.x, hp.y, Math.max(6, 2.4 * hp.s + 5), 0, 6.283); g.stroke(); g.globalAlpha = 1;
+    }
+    // 星团名字
+    g.font = "12px -apple-system, 'Microsoft YaHei UI', sans-serif"; g.textAlign = "center";
+    for (var gi2 = 0; gi2 < MS.groups.length; gi2++) {
+      var g2 = MS.groups[gi2]; if (!g2.n) continue;
+      var c2 = msProject(g2.c, W, H);
+      g.globalAlpha = 0.7; g.fillStyle = "#b9c4ff"; g.fillText(g2.label, c2.x, c2.y - 9);
+    }
+    g.globalAlpha = 1;
+  }
+
+  function msTick() {
+    if (!document.getElementById("msCv") || !MS) return;
+    if (!MS.drag) MS.rotY += 0.0012;
+    try { msDraw(); } catch (e) {}
+    MS.raf = requestAnimationFrame(msTick);
+  }
+
+  function initMemorySea() {
+    var f = document.getElementById("msFrame"); if (!f) return;
+    var state = { data: null, gotReady: false };
+    var post = function () { try { if (state.data) f.contentWindow.postMessage({ type: "ms-data", data: state.data }, "*"); } catch (e) {} };
+    window.addEventListener("message", function (e) {
+      try { if (e.data && e.data.type === "ms-ready") { state.gotReady = true; post(); } } catch (x) {}
+    });
+    (async function () {
+      try { state.data = await window.petConsole.memorySea(); } catch (e) {}
+      post();
+      window.__msLastData = state.data;
+    })();
+  }
+
+  // ---- 全局：聊天流式监听 ----
+  var chatDraft = "";
+  try {
+    window.petAi.onChunk(function (d) {
+      if (!d) return;
+      chatDraft += (d.delta || "");
+      var box = document.getElementById("chat-live");
+      if (box) { box.style.display = ""; var rp = document.getElementById("chat-reply"); if (rp) rp.textContent = chatDraft; }
+    });
+    window.petAi.onDone(function (d) { chatDraft = ""; setTimeout(function () { if (ST.tab === "chat") refreshFor("chat").then(function () { render("chat"); }); }, 600); });
+    window.petAi.onError(function (d) { chatDraft = ""; toast("聊天失败：" + ((d && d.message) || "")); });
+  } catch (e) {}
+
+  // ---- 导航 ----
+  TABS.forEach(function (t) {
+    var b = document.createElement("button");
+    b.setAttribute("data-tab", t);
+    b.innerHTML = '<span class="icode">' + (ICONS[t] || "·") + '</span><span>' + TITLES[t] + '</span>';
+    b.onclick = function () { render(t); (async function () { try { await refreshFor(t); } catch (e) {} if (ST.tab === t) render(t); })(); };
+    navEl.appendChild(b);
+  });
+
+  // ---- 互动增强：光标光球 / 卡片 spotlight / 按钮 ripple ----
+  var glow = document.createElement("div");
+  glow.id = "cursorGlow";
+  document.body.appendChild(glow);
+  document.addEventListener("pointermove", function (e) {
+    glow.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px) translate(-50%,-50%)";
+    var t = e.target && e.target.closest ? e.target.closest(".card,.row") : null;
+    if (t) {
+      var r = t.getBoundingClientRect();
+      t.style.setProperty("--mx", (e.clientX - r.left) + "px");
+      t.style.setProperty("--my", (e.clientY - r.top) + "px");
+    }
+  });
+  document.addEventListener("pointerdown", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("button") : null;
+    if (!b) return;
+    var r = b.getBoundingClientRect();
+    var d = Math.max(r.width, r.height) * 0.95;
+    var s = document.createElement("span");
+    s.className = "ripple";
+    s.style.width = s.style.height = d + "px";
+    s.style.left = (e.clientX - r.left - d / 2) + "px";
+    s.style.top = (e.clientY - r.top - d / 2) + "px";
+    b.appendChild(s);
+    setTimeout(function () { try { s.remove(); } catch (x) {} }, 520);
+  });
+
+      (async function () {
+    await refreshFor("overview");
+    await refreshFor("model"); await refreshFor("voice"); await refreshFor("phys"); await refreshFor("face"); await refreshFor("plug"); await refreshFor("chat"); await refreshFor("menu"); await refreshFor("setting");
+    render("overview");
+  })();
+})();
+</script>
+</body>
+</html>

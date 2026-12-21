@@ -1,0 +1,21 @@
+{
+  "id": "voice-maker",
+  "name": "语音制作器",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "按《预制语音制作手册》的四步流程补齐缺失的台词语音（GPT-SoVITS → loudnorm → RVC → loudnorm）。右键菜单：补齐缺失的语音 / 服务状态。",
+  "author": "小虾仁",
+  "permissions": [
+    "config",
+    "menu",
+    "say",
+    "notify",
+    "log",
+    "voice",
+    "onEvent"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}

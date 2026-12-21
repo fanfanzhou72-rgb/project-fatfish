@@ -1,0 +1,21 @@
+{
+  "id": "screen-eye",
+  "name": "看屏幕 + 摸鼠标",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "演示两个系统级能力：截取屏幕画面（screen）和控制鼠标（mouse）。右键菜单里可以让她「看一眼」或「把鼠标送到屏幕中央」。",
+  "author": "小虾仁",
+  "permissions": [
+    "screen",
+    "mouse",
+    "say",
+    "notify",
+    "config",
+    "menu",
+    "onEvent"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}

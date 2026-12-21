@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>记忆海</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05060b; overflow: hidden; }
+  #root { position: fixed; inset: 0; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="react.umd.js"></script>
+<script src="react-dom.umd.js"></script>
+<script>
+(function () {
+  try { window.parent.postMessage({ type: 'ms-ready' }, '*'); } catch (e) {}
+  var dataP = new Promise(function (res) { window.__msResolveData = res; });
+  window.addEventListener('message', function (e) {
+    try {
+      var d = e.data;
+      if (d && d.type === 'ms-data' && window.__msResolveData) { var r = window.__msResolveData; window.__msResolveData = null; r(d.data); }
+    } catch (x) {}
+  });
+
+  function buildPayload(data) {
+    var groups = (data && data.groups) || [], nodes = (data && data.nodes) || [];
+    var CWD = { day: '对话', facts: '记得的事', summary: '摘要', file: '记忆文件' };
+    var byG = {};
+    nodes.forEach(function (n) { (byG[n.g] = byG[n.g] || []).push(n); });
+    var sessions = [], turns = [];
+    groups.forEach(function (g) {
+      var arr = byG[g.id] || [];
+      var ts = arr.map(function (n) { return n.ts || 0; }).filter(Boolean);
+      var cwd = CWD[g.kind] || g.kind || '记忆';
+      sessions.push({ id: g.id, title: g.label, cwd: cwd, recordCount: arr.length, turnCount: arr.length,
+        createdAt: ts.length ? Math.min.apply(null, ts) : Date.now(), updatedAt: ts.length ? Math.max.apply(null, ts) : 0 });
+      arr.forEach(function (n, i) {
+        turns.push({ id: n.id, sessionId: g.id, idx: i, cwd: cwd, startedAt: n.ts || 0,
+          userLen: n.k === 'user' ? (n.text || '').length : 0,
+          assistantLen: n.k === 'ai' ? (n.text || '').length : 0,
+          toolCount: 0,
+          preview: ((n.title ? n.title + ' · ' : '') + (n.text || '')).replace(/\s+/g, ' ').slice(0, 120),
+          weight: 0.2 });
+      });
+    });
+    return { sessions: sessions, turns: turns, meta: { generatedAt: Date.now() }, progress: { done: true } };
+  }
+
+  function buildShard(sid, data) {
+    var ns = (data && data.nodes || []).filter(function (n) { return n.g === sid; });
+    var recs = ns.map(function (n) {
+      return { id: n.id + ':r', kind: n.k === 'user' ? 'user' : 'assistant', sessionId: sid, turnId: n.id,
+        t: n.ts || 0, len: (n.text || '').length, toolName: '', tokens: [],
+        preview: ((n.title ? n.title + ' · ' : '') + (n.text || '')).slice(0, 800), weight: 0.2, cwd: '' };
+    });
+    return { records: recs };
+  }
+
+  function jsonResp(o) {
+    return new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  var of = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (url, opts) {
+    var u = String(url);
+    if (u.indexOf('/api/dsh-memory-sea/scene') >= 0) {
+      return dataP.then(function (data) { return jsonResp(buildPayload(data)); });
+    }
+    if (u.indexOf('/api/dsh-memory-sea/shard') >= 0) {
+      var m = /[?&]session=([^&]+)/.exec(u);
+      var sid = m ? decodeURIComponent(m[1]) : '';
+      return dataP.then(function (data) { return jsonResp(buildShard(sid, data)); });
+    }
+    if (of) return of(url, opts);
+    return Promise.reject(new Error('no fetch'));
+  };
+
+  window.__ModuleLoader__ = {
+    load: function (def) {
+      var require = function (name) { if (name === 'react') return window.React; throw new Error('no module ' + name); };
+      var mod = def.factory(require);
+      var slots = {
+        inject: function (name, fn) { try { var r = fn(); if (r && typeof r.next === 'function') r.next(); } catch (e) { console.error('[ms inject]', e); } },
+        register: function (meta, Comp) { if (meta && meta.name === 'main') window.__msPanel = Comp; }
+      };
+      mod.apply({ slots: slots });
+    }
+  };
+
+  var s = document.createElement('script');
+  s.src = 'client.js';
+  s.onerror = function () { console.error('[ms] client.js load failed'); };
+  document.body.appendChild(s);
+
+  var waitT = 0;
+  var wait = setInterval(function () {
+    if (!window.__msPanel) { if (++waitT > 300) { clearInterval(wait); console.error('[ms] panel never registered'); } return; }
+    clearInterval(wait);
+    window.ReactDOM.createRoot(document.getElementById('root')).render(window.React.createElement(window.__msPanel));
+  }, 50);
+})();
+</script>
+</body>
+</html>
