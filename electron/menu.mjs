@@ -234,6 +234,16 @@ export function buildMenuTemplate(ctx) {
         checked: (ctx.getCfg && ctx.getCfg().alwaysOnTop) !== false,
         click: () => { try { ctx.toggleAlwaysOnTop && ctx.toggleAlwaysOnTop(); } catch (e) { ctx.log("置顶失败", String(e)); } },
       },
+      {
+        label: "📌 固定位置", type: "checkbox",
+        checked: !!(ctx.getCfg && ctx.getCfg().fixedPos),
+        click: () => { try { ctx.toggleFixedPos && ctx.toggleFixedPos(); } catch (e) { ctx.log("固定失败", String(e)); } },
+      },
+      {
+        label: "贴桌面层（不盖其他窗口）", type: "checkbox",
+        checked: !!(ctx.getCfg && ctx.getCfg().stickDesktop),
+        click: () => { try { ctx.toggleStickDesktop && ctx.toggleStickDesktop(); } catch (e) { ctx.log("贴桌面失败", String(e)); } },
+      },
       { type: "separator" },
 
       // ---- 物理 ----

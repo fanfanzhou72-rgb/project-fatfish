@@ -1380,12 +1380,28 @@ function menuTemplate() {
       try {
         const on = cfg.alwaysOnTop === false;
         cfg.alwaysOnTop = on;
+        if (on && cfg.stickDesktop) cfg.stickDesktop = false;
         saveCfg();
         if (win && !win.isDestroyed()) win.setAlwaysOnTop(on, "screen-saver");
         log("置顶 →", on);
         refreshTrayMenu();
         return on;
       } catch (e) { log("置顶失败", String(e)); }
+    },
+    toggleFixedPos: () => {
+      try { cfg.fixedPos = !cfg.fixedPos; saveCfg(); log("固定位置 →", !!cfg.fixedPos); refreshTrayMenu(); return !!cfg.fixedPos; } catch (e) { log("固定位置失败", String(e)); }
+    },
+    toggleStickDesktop: () => {
+      try {
+        cfg.stickDesktop = !cfg.stickDesktop; saveCfg();
+        if (win && !win.isDestroyed()) {
+          if (cfg.stickDesktop) { try { win.setAlwaysOnTop(false); } catch (e) {} setTimeout(stickBottomAll, 30); }
+          else { try { win.setAlwaysOnTop(cfg.alwaysOnTop !== false, "screen-saver"); } catch (e) {} }
+        }
+        log("贴桌面层 →", !!cfg.stickDesktop);
+        refreshTrayMenu();
+        return !!cfg.stickDesktop;
+      } catch (e) { log("贴桌面失败", String(e)); }
     },
     toggleAutoStart: () => {
       try {
@@ -1964,6 +1980,27 @@ async function checkUpdateManual() {
     try { await dialog.showMessageBox({ type: "warning", title: "更新失败", message: String((e && e.message) || e) }); } catch (x) {}
   }
 }
+
+// ---- 贴桌面层（HWND_BOTTOM）+ 固定位置 ----
+let _swp = null;
+(async () => {
+  try {
+    const mod = await import("koffi"); const koffi = mod && mod.default ? mod.default : mod;
+    const user32 = koffi.load("user32.dll");
+    _swp = user32.func("bool SetWindowPos(intptr_t hWnd, intptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags)");
+    log("[stick] SetWindowPos 就绪");
+  } catch (e) { log("[stick] koffi 不可用", String(e)); }
+})();
+function stickBottomAll() {
+  try {
+    if (!cfg.stickDesktop) return;
+    if (!_swp || !win || win.isDestroyed()) return;
+    const buf = win.getNativeWindowHandle();
+    const hwnd = buf.length >= 8 ? buf.readBigUInt64LE(0) : BigInt(buf.readUInt32LE(0));
+    _swp(hwnd, 1n, 0, 0, 0, 0, 0x0013);
+  } catch (e) {}
+}
+setInterval(() => { try { if (cfg.stickDesktop) stickBottomAll(); } catch (e) {} }, 800);
 
 app.whenReady().then(() => {
   setTimeout(() => { try { autoStartVoice(); } catch {} }, 4000);

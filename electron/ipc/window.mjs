@@ -18,6 +18,7 @@ export function register(ctx) {
   ipcMain.on("pet:drag-start", () => {
     const win = ctx.getWin();
     if (!win || win.isDestroyed()) return;
+    if (ctx.getCfg && ctx.getCfg().fixedPos) { ctx.log("固定位置中，忽略拖动"); return; }
     const pt = screen.getCursorScreenPoint();
     const b = win.getBounds();
     ctx.setDrag({ cx: pt.x, cy: pt.y, x: b.x, y: b.y, w: b.width, h: b.height });
