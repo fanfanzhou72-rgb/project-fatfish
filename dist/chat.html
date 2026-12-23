@@ -173,7 +173,7 @@
     <div class="sr"><span class="lb">开关</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="pcOn" type="checkbox" checked> 开（解锁 / 看屏幕 / 心情好时她会先开口）</label></div>
     <div class="sr"><span class="lb">冷却</span><input id="pcCd" type="range" min="5" max="240" step="5" value="90"><span class="vv" id="pcCdV">90分</span></div>
 
-    <div class="grp">聊天记录</div>
+    <div class="grp">聊天显示</div> <div class="sr"><span class="lb">思考过程</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="thinkOn" type="checkbox" checked> 显示（第 N 步 · 思考中… / 思考：…）</label></div> <div class="grp">聊天记录</div>
     <div class="sr"><span class="lb">导出</span><button id="exportChat">导出聊天记录…</button></div>
   </div>
 </div>
@@ -303,6 +303,18 @@
     if (cd) cd.oninput = function () { if (cdv) cdv.textContent = cd.value + "分"; };
     if (cd) cd.onchange = push;
   })();
+  // ---- 思考过程开关 ----
+  var thinkOn = true;
+  try { thinkOn = localStorage.getItem("chat.think") !== "0"; } catch (e) {}
+  (function () {
+    var c = q("thinkOn"); if (!c) return;
+    c.checked = thinkOn;
+    c.onchange = function () {
+      thinkOn = !!c.checked;
+      try { localStorage.setItem("chat.think", thinkOn ? "1" : "0"); } catch (e) {}
+      if (!thinkOn) { try { setLive(typeof busy !== "undefined" && busy ? "对方正在输入…" : ""); } catch (e) {} }
+    };
+  })();
   var pcLoad = 1;
   var bAvAi = q("setAvAi"); if (bAvAi) bAvAi.onclick = function () { window.petChatScene.avatarPick("ai").then(function (r) { if (r && r.ok) absorb(r); }); };
   var bAvAiC = q("setAvAiClear"); if (bAvAiC) bAvAiC.onclick = function () { window.petChatScene.avatarClear("ai").then(function (r) { if (r && r.ok) absorb(r); }); };
@@ -394,7 +406,7 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
   if (!ai) { mnote.textContent = "petAi 桥不可用"; return; }
 
   ai.onChunk(function (d) { if (!d || d.id !== curId) return; if (!aiRow) aiRow = bubble("ai", "", Date.now()); acc += (d.delta || ""); aiRow.textContent = acc; scrollDown(); });
-  ai.onProgress(function (d) { if (!d || d.id !== curId) return; var t = progressText(d); if (t) setLive(t); });
+  ai.onProgress(function (d) { if (!d || d.id !== curId) return; if (!thinkOn) return; var t = progressText(d); if (t) setLive(t); });
   // ---- 分段发送（QQ 那套：45 字/段、最多 3 段、按标点切、700~1800ms 停顿）+ 图片气泡 ----
   function bubbleImg(dataUrl, role, ts) { var kind = role === "user" ? "user" : "ai"; var w = document.createElement("div"); w.className = "msg " + kind; var av = document.createElement("img"); av.className = "av " + kind; av.src = avatarSrc(kind); w.appendChild(av); var el = document.createElement("div"); el.className = "row " + kind + " img"; var im = document.createElement("img"); im.src = dataUrl; el.appendChild(im); w.appendChild(el); if (ts !== null && ts !== undefined) { var t = document.createElement("span"); t.className = "ts"; t.textContent = fmtTime(ts); w.appendChild(t); } list.appendChild(w); scrollDown(); return el; }
   function splitSeg(text) {
