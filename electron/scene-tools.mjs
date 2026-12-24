@@ -1,4 +1,4 @@
-// scene-tools.mjs —— 场景聊天扩展：表情包 / 画图 / 看图 / 搜图
+// scene-tools.mjs —— 场景聊天扩展：表情包 / 看图
 // 参照 QQ 大肥鱼那套的原理，这里是直接由主进程做（桌宠聊天没有工具调用）
 import fs from "node:fs";
 import os from "node:os";
@@ -76,94 +76,6 @@ export function parseSticker(text, dir) {
 export function randomSticker(dir) {
   const l = listStickers(dir);
   return l.length ? path.join(dir, l[Math.floor(Math.random() * l.length)]) : "";
-}
-
-/* ================= 搜图（照 QQ 大肥鱼 photo.mjs 的策略）================= */
-// 三源：360 图库 → 必应（百度源要 playwright，桌宠没有 → 跳过）
-// 八道过滤：发过的不发 / URL 特征过滤（插画站、水印站）/ 同站只取一张 / 下载失败跳过 /
-//           < 8KB 缩略图不要 / 看文件头判真实格式 / GIF 不要 / 最短边 < 800 不要 / 最多试 count*20 个
-// 另加实拍限定词（REAL_HINT）：搜「猫」→ 实际搜「猫 实拍 摄影」→ 不出二次元手绘
-const SEARCH_SEEN_FILE = (() => { try { return path.join(HOME, "AppData", "Roaming", "大肥鱼桌宠", "scene-search-seen.json"); } catch (e) { return ""; } })();
-const REAL_HINT = " 实拍 摄影";
-const URL_BLOCK = /(anime|comic|cartoon|illustration|wallpaper|tupian|emoji|sticker|logo|watermark|shuiyin|biaobiao|app\d+|\/zt\/|\/pic\/)/i;
-const SEARCH_RE = /(?:给|帮|请|你|我|麻烦)*(?:来|给|发|找|搜索|搜|要|查|放)(?:一下|一?下)?\s*(?:几|一|两|二|三|多)?\s*(?:张|个|点|些)?\s*([^\s，,。.!！?？]{1,12}?)(?:的)?(?:图|图片|照片)/;
-const MINOR_BLOCK = /(幼|童|loli|萝莉|child|teen|小学生|中学生|未成年|正太|shota|小女孩|小男孩|学妹|学弟|jk|制服.*学生)/i;
-export function askSearch(text) {
-  const t = String(text || "");
-  // 否定句不算（「别搜猫的图片」）
-  if (/(不要|别|不用|甭|不想)[^。！？\n]{0,6}(搜|找|看|发|来|画)/.test(t)) return "";
-  let m = t.match(SEARCH_RE);
-  if (!m) m = t.match(/(?:想|要)看+.{0,3}?([^这那的\s，,。.!！?？]{1,10}?)(?:的)?(?:图|图片|照片)/);
-  if (!m) return "";
-  let kw = String(m[1] || "").replace(/[，,。.!！?？]/g, " ").trim();
-  kw = kw.replace(/^(看+|来|给|张|个|点|些|这|那|搜|找)+/, "").trim();
-  if (!kw || /^(个|张|这个|这张|那个|那张|一点|点|些|下|看看?|一?下|什么|啥)$/.test(kw)) return "";
-  return kw.slice(0, 24);
-}
-function loadSeen() { try { return new Set(JSON.parse(fs.readFileSync(SEARCH_SEEN_FILE, "utf8"))); } catch (e) { return new Set(); } }
-function saveSeen(set) { try { if (SEARCH_SEEN_FILE) fs.writeFileSync(SEARCH_SEEN_FILE, JSON.stringify([...set].slice(-800)), "utf8"); } catch (e) {} }
-async function fromSo(kw) {
-  const out = [];
-  for (const pn of [20, 40]) {
-    try {
-      const u = "https://image.so.com/j?q=" + encodeURIComponent(kw) + "&src=srp&correct=" + encodeURIComponent(kw) + "&sn=0&pn=" + pn;
-      const r = await fetch(u, { headers: { "User-Agent": UA, Referer: "https://image.so.com/" }, signal: AbortSignal.timeout(15000) });
-      const j = await r.json().catch(() => ({}));
-      for (const it of (j.list || [])) { const x = it.imgurl || it.downurl_true || it.thumb || ""; if (/^https?:/.test(x)) out.push(x); }
-    } catch (e) {}
-  }
-  return out;
-}
-async function fromBing(kw) {
-  const out = [];
-  try {
-    const r = await fetch("https://www.bing.com/images/search?q=" + encodeURIComponent(kw) + "&first=1", { headers: { "User-Agent": UA, "Accept-Language": "zh-CN,zh;q=0.9" }, signal: AbortSignal.timeout(15000) });
-    const html = await r.text();
-    for (const m of html.matchAll(/murl&quot;:&quot;(https?[^&]+)&quot;/g)) out.push(m[1].replace(/&amp;/g, "&"));
-  } catch (e) {}
-  return out;
-}
-export async function searchPhotos(kw, count = 2, minSide = 800) {
-  if (!kw) return [];
-  if (MINOR_BLOCK.test(kw)) throw new Error("关键词不允许");
-  const n = Math.min(6, Math.max(1, Number(count) || 2));
-  const got = [];
-  const seen = loadSeen();
-  const hostCount = new Map();
-  const maxTried = n * 20;         // 每一轮（限定词 / 原词）各自最多试 count*20 个
-  let tried = 0;
-  let srcUsed = "";
-  for (const skw of [kw + REAL_HINT, kw]) {          // 先带实拍限定词；不够再按原词找
-    if (got.length >= n) break;
-    let triedLocal = 0;
-    let urls = await fromSo(skw);
-    let src = "360";
-    if (!urls.length) { urls = await fromBing(skw); src = "bing"; }
-    if (!urls.length) continue;
-    srcUsed += (srcUsed ? "+" : "") + src + ":" + skw.trim();
-    for (const u of urls) {
-      if (got.length >= n || triedLocal >= maxTried) break;
-      tried++; triedLocal++;
-      if (seen.has(u)) continue;
-      if (URL_BLOCK.test(u)) continue;
-      let host = ""; try { host = new URL(u).hostname; } catch (e) { continue; }
-      if ((hostCount.get(host) || 0) >= 1 && got.length >= 1) continue;   // 同站只取一张
-      try {
-        const ir = await fetch(u, { headers: { "User-Agent": UA, Referer: src.indexOf("bing") >= 0 ? "https://www.bing.com/" : "https://image.so.com/" }, signal: AbortSignal.timeout(15000) });
-        if (!ir.ok) continue;
-        const buf = Buffer.from(await ir.arrayBuffer());
-        if (buf.length < 8000) continue;                    // 缩略图不要
-        const dim = imgSize(buf);
-        if (!dim) continue;                                 // 看文件头，不认识不要
-        if (dim.type === "gif") continue;                   // 动图不要
-        if (dim.w < minSide || dim.h < minSide) continue;    // 最短边 < 800 不要
-        got.push(buf); seen.add(u); hostCount.set(host, (hostCount.get(host) || 0) + 1);
-      } catch (e) {}
-    }
-  }
-  saveSeen(seen);
-  try { console.log("[search] " + kw + " · " + srcUsed + " · tried " + tried + " · got " + got.length + "/" + n); } catch (e) {}
-  return got;
 }
 
 /* ================= 看图（云端视觉模型） ================= */
