@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "port": 8081,
+  "onebotUrl": "http://127.0.0.1:3000",
+  "napcatWebui": "http://127.0.0.1:6099/webui",
+  "allowUsers": "",
+  "allowGroups": "",
+  "groupRequireAt": true
+}

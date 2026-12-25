@@ -1,0 +1,20 @@
+{
+  "id": "qq-bridge",
+  "name": "QQ 接入",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "把 QQ（OneBot v11 / NapCat）接进桌宠：QQ 消息 → 桌宠 DSH 回复 → 发回 QQ。QQ 登录由用户自己扫码。",
+  "author": "小虾仁",
+  "permissions": [
+    "config",
+    "menu",
+    "say",
+    "chat",
+    "onEvent",
+    "notify"
+  ],
+  "kits": {
+    "uses": []
+  },
+  "autoStart": true
+}
