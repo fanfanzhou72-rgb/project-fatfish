@@ -1,861 +1,577 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
+<meta charset="utf-8">
 <title>Project Fatfish · 控制台</title>
 <style>
-/* ===== Project Fatfish 控制台 v2 · Aurora Glass ===== */
 :root{
-  --bg:#07070b; --tx:#f4f4fb; --dim:rgba(255,255,255,.56); --dim2:rgba(255,255,255,.4);
-  --line:rgba(255,255,255,.09); --glass:rgba(255,255,255,.05); --glass2:rgba(255,255,255,.09);
-  --ac:#8b7bff;
-  --ig:linear-gradient(135deg,#7c5cff 0%,#f54ea2 52%,#ffb347 100%);
+  --bg:#08080d; --tx:#f5f5fb; --dim:rgba(255,255,255,.55); --line:rgba(255,255,255,.09);
+  --ig:linear-gradient(135deg,#7c5cff 0%,#f54ea2 55%,#ffb347 100%);
   --ff:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;display:flex;overflow:hidden;color:var(--tx);font:14px/1.55 var(--ff);background:var(--bg);-webkit-font-smoothing:antialiased}
+body{margin:0;display:flex;overflow:hidden;background:var(--bg);color:var(--tx);font:14px/1.55 var(--ff);-webkit-font-smoothing:antialiased}
 ::-webkit-scrollbar{width:9px}
 ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:9px;border:2px solid transparent;background-clip:content-box}
 ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22);background-clip:content-box}
 
-/* 极光背景 */
-.aurora{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
-.aurora i{position:absolute;border-radius:50%;filter:blur(110px);opacity:.5;mix-blend-mode:screen;animation:float 24s ease-in-out infinite alternate}
-.aurora i:nth-child(1){width:640px;height:640px;left:-180px;top:-220px;background:radial-gradient(circle,#7c5cff,transparent 70%)}
-.aurora i:nth-child(2){width:560px;height:560px;right:-150px;top:-130px;background:radial-gradient(circle,#f54ea2,transparent 70%);animation-duration:28s}
-.aurora i:nth-child(3){width:720px;height:720px;left:32%;bottom:-360px;background:radial-gradient(circle,#00c4ff,transparent 70%);animation-duration:32s}
-@keyframes float{from{transform:translate3d(0,0,0) scale(1)}to{transform:translate3d(46px,34px,0) scale(1.12)}}
+.bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.bg i{position:absolute;border-radius:50%;filter:blur(120px);opacity:.45;mix-blend-mode:screen;animation:drift 28s ease-in-out infinite alternate}
+.bg i:nth-child(1){width:620px;height:620px;left:-160px;top:-180px;background:#7c5cff}
+.bg i:nth-child(2){width:540px;height:540px;right:-120px;top:-100px;background:#f54ea2;animation-duration:33s}
+.bg i:nth-child(3){width:680px;height:680px;left:30%;bottom:-340px;background:#00c4ff;animation-duration:38s}
+@keyframes drift{to{transform:translate3d(42px,28px,0) scale(1.1)}}
 
-/* 左栏 */
-nav{position:relative;z-index:3;width:236px;flex:0 0 236px;padding:20px 14px;display:flex;flex-direction:column;gap:4px;
-  background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));border-right:1px solid var(--line);backdrop-filter:blur(22px)}
-.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px}
-.brand .logo{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:var(--ig);box-shadow:0 8px 26px rgba(245,78,162,.35)}
-.brand b{display:block;font-size:13.5px;letter-spacing:-.01em}
-.brand span{display:block;font-size:10.5px;color:var(--dim);letter-spacing:.12em;text-transform:uppercase}
-nav button{appearance:none;border:0;background:transparent;color:var(--dim);font:inherit;font-size:13px;display:flex;align-items:center;gap:10px;width:100%;text-align:left;
-  padding:10px 12px;border-radius:14px;cursor:pointer;position:relative;transition:background .18s,color .18s,transform .18s}
-nav button:hover{background:rgba(255,255,255,.06);color:var(--tx);transform:translateX(2px)}
-nav button.on{color:#fff;background:linear-gradient(135deg,rgba(124,92,255,.30),rgba(245,78,162,.16));
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),0 8px 26px rgba(124,92,255,.22)}
-nav button.on::before{content:"";position:absolute;left:-14px;top:24%;bottom:24%;width:3px;border-radius:3px;background:var(--ig)}
-nav button .icode{width:18px;text-align:center;font-size:14px;opacity:.8}
-nav button.on .icode{opacity:1}
+.rail{position:relative;z-index:2;width:214px;flex:0 0 214px;display:flex;flex-direction:column;padding:20px 12px 14px;border-right:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.01));backdrop-filter:blur(20px)}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 16px}
+.brand i{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:18px;font-style:normal;background:var(--ig);box-shadow:0 8px 22px rgba(245,78,162,.32)}
+.brand b{display:block;font-size:12.5px;letter-spacing:-.01em;line-height:1.3}
+.brand span{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow:auto}
+.ni{appearance:none;border:0;background:transparent;color:var(--dim);font:inherit;font-size:12.5px;display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:12px;cursor:pointer;text-align:left;position:relative;transition:background .16s,color .16s,transform .16s}
+.ni:hover{background:rgba(255,255,255,.06);color:var(--tx);transform:translateX(2px)}
+.ni.on{background:linear-gradient(135deg,rgba(124,92,255,.30),rgba(245,78,162,.15));color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.ni.on::before{content:"";position:absolute;left:-12px;top:24%;bottom:24%;width:3px;border-radius:3px;background:var(--ig)}
+.ni i{font-style:normal;width:16px;text-align:center;font-size:13px;opacity:.8}
+.rail-foot{font-size:10.5px;color:rgba(255,255,255,.3);padding:8px 8px 0;letter-spacing:.05em}
 
-/* 主区 */
-main{position:relative;z-index:2;flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding:24px 36px 56px}
-.topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--dim);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
-.topline .kick::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ig);margin-right:7px}
-h1#h{margin:0 0 14px;font-size:clamp(30px,3.4vw,46px);font-weight:800;letter-spacing:-.03em;line-height:1.04}
-#h.h1in{animation:h1in .32s cubic-bezier(.2,.8,.2,1)}
-@keyframes h1in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-#c.viewin{animation:viewin .28s cubic-bezier(.2,.8,.2,1)}
-@keyframes viewin{from{opacity:0;transform:translateY(8px) scale(.995)}to{opacity:1;transform:none}}
+.stage{position:relative;z-index:1;flex:1;min-width:0;overflow-y:auto;padding:22px 32px 60px}
+.kicker{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:7px}
+.kicker::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ig)}
+.title{font-size:clamp(28px,3vw,42px);font-weight:800;letter-spacing:-.03em;margin:6px 0 16px;line-height:1.05}
+.view.in{animation:enter .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
-/* 通用 */
-.sec{margin:22px 0 9px;font-size:11px;color:var(--dim);letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
-.sec::before{content:"";width:14px;height:3px;border-radius:3px;background:var(--ig)}
-.muted{color:var(--dim)}
-.grow{flex:1;min-width:0}
-.sub{font-size:11.5px;color:var(--dim)}
-.empty{color:var(--dim2);font-size:12.5px;padding:10px 2px}
-
-/* 卡片（bento） */
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;max-width:1080px}
-.card{position:relative;overflow:hidden;padding:15px 17px;border-radius:20px;
-  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1px solid var(--line);
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease;backdrop-filter:blur(10px)}
-.card:hover{transform:translateY(-2px);border-color:rgba(255,255,255,.2);box-shadow:0 16px 40px rgba(0,0,0,.42)}
-.card .k{font-size:11.5px;color:var(--dim);margin-bottom:5px;letter-spacing:.04em}
-.card .v{font-size:24px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
-.card .v small{font-size:11.5px;color:var(--dim);font-weight:400;margin-left:6px}
-
-/* 行 */
-.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;margin:6px 0;max-width:900px;position:relative;overflow:hidden;
-  border-radius:15px;background:rgba(255,255,255,.035);border:1px solid var(--line);transition:background .18s,border-color .18s}
-.row:hover{background:var(--glass2);border-color:rgba(255,255,255,.2)}
-.row.muted{opacity:.55}
-
-/* 胶囊 chips */
-.chips{display:flex;flex-wrap:wrap;gap:8px;max-width:1000px}
-.chip{padding:6px 13px;border-radius:999px;font-size:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--tx);white-space:nowrap}
-.chip.on{background:linear-gradient(135deg,rgba(124,92,255,.35),rgba(245,78,162,.22));border-color:rgba(255,255,255,.2);color:#fff}
-
-/* 按钮 */
-button.btn{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit;font-size:12.5px;font-weight:600;
-  color:var(--tx);background:rgba(255,255,255,.08);cursor:pointer;transition:transform .15s,background .18s,box-shadow .2s,border-color .18s;white-space:nowrap}
-button.btn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.28);transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.3)}
-button.btn:active{transform:scale(.96)}
-button.btn.pri{background:var(--ig);border-color:transparent;color:#fff;box-shadow:0 8px 24px rgba(245,78,162,.3)}
-button.btn.pri:hover{box-shadow:0 10px 30px rgba(245,78,162,.45)}
-button.btn.on{background:rgba(90,240,180,.16);border-color:rgba(90,240,180,.45);color:#c8ffe9}
-button.btn::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(110deg,transparent 28%,rgba(255,255,255,.26) 50%,transparent 72%);transform:translateX(-130%);transition:transform .6s ease}
-button.btn:hover::after{transform:translateX(130%)}
-button.btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:none}
-.ripple{position:absolute;border-radius:50%;background:rgba(255,255,255,.36);transform:scale(0);pointer-events:none;animation:rip .5s ease-out forwards}
-@keyframes rip{to{transform:scale(2.6);opacity:0}}
-button:focus-visible,.chip:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid rgba(160,170,255,.85);outline-offset:2px}
-
-/* 滑块 */
-.sl{display:flex;align-items:center;gap:10px;padding:7px 0;max-width:820px}
-.sl .lb{width:96px;font-size:12.5px;color:var(--dim);flex-shrink:0}
-.sl input[type=range]{flex:1;height:20px;accent-color:var(--ac)}
-.sl .vv{width:56px;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}
-
-/* 情绪条 */
-.moodbars{display:grid;gap:8px;max-width:640px}
-.mb{display:flex;align-items:center;gap:10px}
-.mb-l{width:60px;font-size:12px;color:var(--dim);flex-shrink:0}
-.mb-t{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}
-.mb-t i{display:block;height:100%;border-radius:8px;background:var(--ig);transition:width .5s cubic-bezier(.2,.8,.2,1)}
-.mb-v{width:34px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
-.mb.warn .mb-t i{background:linear-gradient(90deg,#ff5d5d,#ffb347)}
-
-/* 表单 */
-#c input:not([type=range]):not([type=checkbox]):not([type=radio]),#c textarea,#c select{color:var(--tx);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:11px;padding:8px 11px;font:inherit;font-size:13px;outline:none;transition:border-color .18s,box-shadow .18s}
-#c input:not([type=range]):not([type=checkbox]):not([type=radio]):focus,#c textarea:focus,#c select:focus{border-color:rgba(139,123,255,.65);box-shadow:0 0 0 3px rgba(139,123,255,.18)}
-#c input::placeholder,#c textarea::placeholder{color:rgba(255,255,255,.32)}
-#c input[type=checkbox],input[type=checkbox]{accent-color:var(--ac);width:15px;height:15px}
-label.ck{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--tx);cursor:pointer}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;max-width:1100px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:1100px;align-items:start}
+@media (max-width:960px){.g2{grid-template-columns:1fr}}
+.card{border-radius:20px;padding:14px 16px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.02));position:relative;overflow:hidden;transition:transform .18s,box-shadow .18s,border-color .18s}
+.card:hover{transform:translateY(-2px);box-shadow:0 14px 36px rgba(0,0,0,.38);border-color:rgba(255,255,255,.2)}
+.card .ct{font-size:11.5px;color:var(--dim);margin-bottom:4px}
+.card .cv{font-size:22px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums;word-break:break-word}
+.card .cv small{font-size:11.5px;font-weight:400;color:var(--dim);margin-left:5px}
+.hero{grid-column:span 2;border-radius:22px;padding:20px 22px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(124,92,255,.22),rgba(245,78,162,.12) 55%,rgba(255,179,71,.10))}
+.hero .hl{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.hero .hnum{font-size:46px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.hero .hnum small{font-size:15px;font-weight:600;color:var(--dim);margin-left:6px}
+.hero .hs{margin-top:8px;font-size:12.5px;color:var(--dim)}
+.box{border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));padding:14px 18px;max-width:1100px}
+.box + .box{margin-top:14px}
+.bt{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.bt::before{content:"";width:13px;height:3px;border-radius:3px;background:var(--ig)}
+.kv{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07);flex-wrap:wrap}
+.kv:last-child{border-bottom:0;padding-bottom:2px}
+.kv .k{width:112px;flex-shrink:0;font-size:12px;color:var(--dim)}
+.kv .v{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kv .v > input,.kv .v > textarea{flex:1;min-width:120px}
+.mr{display:flex;align-items:center;gap:10px}
+.mr .ml{width:58px;font-size:12px;color:var(--dim);flex-shrink:0}
+.mr .mt{flex:1;height:8px;border-radius:8px;background:rgba(255,255,255,.08);overflow:hidden}
+.mr .mt i{display:block;height:100%;border-radius:8px;background:var(--ig);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.mr .mv{width:32px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.mr.warn .mt i{background:linear-gradient(90deg,#ff5d5d,#ffb347)}
+.chip{padding:4px 11px;border-radius:999px;font-size:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);white-space:nowrap}
+.chip.on{background:linear-gradient(135deg,rgba(124,92,255,.32),rgba(245,78,162,.2));border-color:rgba(255,255,255,.2);color:#fff}
+.btn{appearance:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:600;color:var(--tx);background:rgba(255,255,255,.075);cursor:pointer;transition:transform .14s,background .16s,box-shadow .2s,border-color .16s;position:relative;overflow:hidden;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.26);transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--ig);border-color:transparent;box-shadow:0 8px 22px rgba(245,78,162,.28)}
+.btn.on{background:rgba(90,240,180,.16);border-color:rgba(90,240,180,.45);color:#c8ffe9}
+.btn:disabled{opacity:.5;transform:none;cursor:default}
+.btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.25) 50%,transparent 70%);transform:translateX(-130%);transition:transform .55s;pointer-events:none}
+.btn:hover::after{transform:translateX(130%)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:12px;max-width:1100px}
+.tile{border-radius:18px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));padding:13px 15px;transition:transform .18s,box-shadow .18s,border-color .18s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(0,0,0,.34);border-color:rgba(255,255,255,.2)}
+.tile h4{margin:0 0 3px;font-size:13.5px;font-weight:700}
+.tile .ts{font-size:11.5px;color:var(--dim);line-height:1.5}
+.tile .ta{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sl{display:flex;align-items:center;gap:10px;padding:6px 0}
+.sl .sll{width:88px;font-size:12px;color:var(--dim);flex-shrink:0}
+.sl input[type=range]{flex:1;accent-color:#8b7bff;height:20px}
+.sl .slv{width:46px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+input[type=text],input[type=password],input[type=number],textarea{color:var(--tx);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none;transition:border-color .16s,box-shadow .16s}
+input[type=text]:focus,input[type=password]:focus,input[type=number]:focus,textarea:focus{border-color:rgba(139,123,255,.65);box-shadow:0 0 0 3px rgba(139,123,255,.18)}
+input::placeholder,textarea::placeholder{color:rgba(255,255,255,.3)}
+input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
 textarea{resize:vertical}
-select option{background:#14141c;color:#fff}
-
-/* 菜单树 */
-.mn-grid{display:grid;grid-template-columns:repeat(2,minmax(280px,1fr));gap:10px;max-width:1100px;align-items:start}
-.mn-card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
-.mn-card[open]{border-color:rgba(160,150,255,.42);box-shadow:0 10px 30px rgba(80,60,200,.2)}
-.mn-card summary{list-style:none;display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;user-select:none}
-.mn-card summary::-webkit-details-marker{display:none}
-.mn-card summary::before{content:"▸";opacity:.55;font-size:11px;transition:transform .18s}
-.mn-card[open] summary::before{content:"▾"}
-.mn-card summary:hover{background:rgba(255,255,255,.06)}
-.mn-label{font-weight:600;font-size:13px}
-.mn-badge{margin-left:auto;font-size:11px;color:var(--dim);background:rgba(255,255,255,.08);padding:1px 8px;border-radius:999px}
-.mn-body{padding:4px 14px 12px}
-.mn-sub{font-size:11.5px;color:var(--dim);margin:8px 0 4px;letter-spacing:.06em}
-.mleaf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:11px;transition:background .15s}
-.mleaf:hover{background:rgba(255,255,255,.06)}
-.mn-flat{grid-column:1/-1}
-
-/* 技能 / 其它列表 */
-.sk-item{display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:15px;background:rgba(255,255,255,.04);border:1px solid var(--line);margin:6px 0;max-width:900px;transition:background .18s,transform .18s}
-.sk-item:hover{background:var(--glass2);transform:translateY(-1px)}
-.sk-use{border:0;border-radius:999px;padding:5px 12px;background:rgba(255,255,255,.12);color:var(--tx);cursor:pointer;font:inherit;font-size:12px;transition:background .18s,transform .18s}
-.sk-use:hover{background:rgba(255,255,255,.24);transform:translateY(-1px)}
-.menu-act{transition:background .18s,transform .18s}
-.menu-act:hover{transform:translateY(-1px)}
-
-/* 记忆海容器 */
-.msWrap{position:relative;height:calc(100vh - 215px);min-height:420px;border-radius:22px;overflow:hidden;border:1px solid var(--line);
-  background:radial-gradient(1200px 700px at 50% 45%, #141a3a 0%, #0a0e20 70%)}
-
-/* 互动增强：光标光球 + 卡片 spotlight */
-#cursorGlow{position:fixed;left:0;top:0;width:360px;height:360px;border-radius:50%;pointer-events:none;z-index:0;
-  background:radial-gradient(circle,rgba(160,150,255,.20),transparent 64%);transform:translate(-50%,-50%);
-  transition:transform .08s linear,opacity .3s;opacity:.75;mix-blend-mode:screen;will-change:transform}
-.card::after,.row::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;
-  background:radial-gradient(240px 160px at var(--mx,50%) var(--my,50%),rgba(255,255,255,.10),transparent 70%)}
-.card:hover::after,.row:hover::after{opacity:1}
-
-/* toast */
-.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(14px);z-index:200;opacity:0;pointer-events:none;
-  padding:10px 18px;border-radius:999px;background:rgba(20,20,30,.92);border:1px solid rgba(255,255,255,.16);
-  backdrop-filter:blur(16px);font-size:12.5px;color:#fff;box-shadow:0 12px 34px rgba(0,0,0,.5);transition:opacity .25s,transform .25s;max-width:80vw}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-@media (prefers-reduced-motion:reduce){.aurora i,#cursorGlow{animation:none;display:none}.card:hover{transform:none}}
-
-/* ===== 版式 v2（重排） ===== */
-.hero{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;max-width:1100px}
-.hero-main{position:relative;overflow:hidden;border-radius:26px;padding:22px 24px;border:1px solid var(--line);background:linear-gradient(135deg,rgba(124,92,255,.24),rgba(245,78,162,.13) 55%,rgba(255,179,71,.10));backdrop-filter:blur(12px)}
-.hero-main .lbl{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
-.hero-main .big{font-size:50px;font-weight:800;letter-spacing:-.04em;line-height:.95;font-variant-numeric:tabular-nums}
-.hero-main .unit{font-size:16px;font-weight:600;color:var(--dim);margin-left:8px;letter-spacing:0}
-.hero-main .sub{margin-top:10px;font-size:12.5px;color:var(--dim)}
-.hero-side{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:1100px;align-items:start}
-.panel{position:relative;border-radius:22px;border:1px solid var(--line);padding:16px 20px;background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.015));backdrop-filter:blur(10px);max-width:1100px}
-.panel + .panel{margin-top:14px}
-.cols .panel + .panel{margin-top:14px}
-.panel-h{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
-.panel-h::before{content:"";width:14px;height:3px;border-radius:3px;background:var(--ig)}
-.frow{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.07);flex-wrap:wrap}
-.frow:last-child{border-bottom:0;padding-bottom:2px}
-.frow .fl{width:112px;flex-shrink:0;font-size:12.5px;color:var(--dim)}
-.frow .fc{flex:1;min-width:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.frow .fc > input,.frow .fc > textarea{flex:1;min-width:140px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;max-width:1100px}
-.tile{position:relative;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));padding:14px 16px;transition:transform .18s,box-shadow .18s,border-color .18s;overflow:hidden}
-.tile:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(0,0,0,.35);border-color:rgba(255,255,255,.2)}
-.tile h4{margin:0 0 3px;font-size:14px;font-weight:700}
-.tile .t-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
-.tile .t-foot{margin-top:10px;display:flex;align-items:center;gap:8px}
-.chatline{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:16px;max-width:900px;margin:6px 0;border:1px solid var(--line);background:rgba(255,255,255,.035)}
-.chatline.me{background:linear-gradient(135deg,rgba(124,92,255,.20),rgba(245,78,162,.10));border-color:rgba(255,255,255,.14)}
-.chatline .who{font-size:10.5px;letter-spacing:.06em;color:var(--dim);width:36px;flex-shrink:0;padding-top:2px}
-.chatline .cm{flex:1;min-width:0;font-size:13px;white-space:pre-wrap;word-break:break-word}
-.composer{display:flex;gap:10px;align-items:center;max-width:900px;margin:14px 0 12px}
-.composer input{flex:1}
-.daylist{display:grid;gap:10px;max-width:900px}
-.daycard{display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:18px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;transition:transform .18s,background .18s,border-color .18s}
-.daycard:hover{transform:translateY(-2px);background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2)}
-.daycard .d{font-size:15px;font-weight:700;letter-spacing:-.01em}
-.daybody{border-radius:18px;border:1px solid var(--line);padding:16px 18px;background:rgba(255,255,255,.04);max-width:900px;margin-bottom:12px;max-height:420px;overflow:auto}
-.warnbox{border-color:rgba(255,120,120,.35)!important;background:rgba(255,80,80,.08)!important}
-@media (max-width:960px){.hero,.cols{grid-template-columns:1fr}}
+.tog{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer}
+.mn{display:grid;grid-template-columns:repeat(2,minmax(270px,1fr));gap:9px;max-width:1100px;align-items:start}
+.mcard{border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.04);overflow:hidden}
+.mcard[open]{border-color:rgba(160,150,255,.4)}
+.mcard summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 13px;cursor:pointer}
+.mcard summary::-webkit-details-marker{display:none}
+.mcard summary::before{content:"▸";font-size:10px;opacity:.55}
+.mcard[open] summary::before{content:"▾"}
+.mcard summary:hover{background:rgba(255,255,255,.06)}
+.mlb{font-weight:600;font-size:12.5px}
+.mbd{margin-left:auto;font-size:10.5px;color:var(--dim);background:rgba(255,255,255,.08);padding:1px 7px;border-radius:999px}
+.mbody{padding:4px 12px 10px}
+.msub{font-size:11px;color:var(--dim);margin:7px 0 3px;letter-spacing:.05em}
+.mleaf{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:7px 9px;border:0;border-radius:9px;background:transparent;color:var(--tx);font:inherit;font-size:12.5px;cursor:pointer}
+.mleaf:hover{background:rgba(255,255,255,.07)}
+.mleaf.dis{opacity:.45}
+.mflat{grid-column:1/-1}
+.bub{display:flex;gap:10px;align-items:flex-start;padding:9px 13px;border-radius:14px;max-width:880px;margin:6px 0;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.bub.me{background:linear-gradient(135deg,rgba(124,92,255,.2),rgba(245,78,162,.1));border-color:rgba(255,255,255,.14)}
+.bub .w{width:34px;flex-shrink:0;font-size:10px;letter-spacing:.05em;color:var(--dim);padding-top:2px}
+.bub .t{flex:1;min-width:0;font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+.send{display:flex;gap:9px;align-items:center;max-width:880px;margin:12px 0 10px}
+.send input{flex:1}
+.days{display:grid;gap:9px;max-width:880px}
+.day{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04);cursor:pointer;transition:transform .16s,background .16s}
+.day:hover{transform:translateY(-2px);background:rgba(255,255,255,.08)}
+.day .dd{font-weight:700;font-size:14px}
+.day .ds{color:var(--dim);font-size:11.5px}
+.daybody{border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.04);padding:14px 16px;max-width:880px;margin-bottom:10px;max-height:400px;overflow:auto}
+.sea{height:calc(100vh - 190px);min-height:400px;border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+.sea iframe{width:100%;height:100%;border:0;display:block;background:#05060b}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:99;padding:9px 16px;border-radius:999px;background:rgba(18,18,26,.94);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(14px);font-size:12px;transition:opacity .22s,transform .22s;max-width:80vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.warn{color:#ffb3b3}
+.empty{color:rgba(255,255,255,.35);font-size:12px;padding:8px 2px}
+.mut{color:var(--dim)}
 </style>
 </head>
 <body>
-<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-<nav>
-  <div class="brand"><span class="logo">🐟</span><div><b>Project Fatfish</b><span>控制台 · Console</span></div></div>
-</nav>
-<main>
-  <div class="topline"><span class="kick">肥鱼计划 · 控制台</span><span class="kick-v">v0.5.4</span></div>
-  <h1 id="h">总览</h1>
-  <div id="c"></div>
-</main>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<aside class="rail">
+  <div class="brand"><i>🐟</i><div><b>Project Fatfish</b><span>Console</span></div></div>
+  <div class="nav" id="nav"></div>
+  <div class="rail-foot">v0.5.4 · 小虾仁</div>
+</aside>
+<section class="stage">
+  <div class="kicker">肥鱼计划 · 控制台</div>
+  <h1 class="title" id="title">总览</h1>
+  <div id="view" class="view"></div>
+</section>
 <div class="toast" id="toast"></div>
 <script>
 (function () {
-  var ST = { tab: "overview" };
-  var TABS = ["overview", "menu", "model", "voice", "phys", "face", "plug", "chat", "diary", "memorysea", "skill", "setting"];
-  var TITLES = { overview: "总览", menu: "菜单（全部功能）", model: "模型", voice: "语音", phys: "物理", face: "面捕", plug: "插件", chat: "对话", diary: "日记", memorysea: "记忆海", skill: "技能", setting: "设置" };
-  var ICONS = { overview: "◈", menu: "☰", model: "▣", voice: "♪", phys: "⚛", face: "☺", plug: "✦", chat: "✉", diary: "▤", memorysea: "✷", skill: "✧", setting: "⚙" };
-  var navEl = document.querySelector("nav"), el = document.getElementById("c"), h = document.getElementById("h");
+  'use strict';
+  var PC = window.petConsole, TTS = window.petTts, PHY = window.petPhysics, FACE = window.petFace, PLG = window.petPlugins, MOD = window.petModels, AI = window.petAi;
+  var S = { tab: 'home', stats: null, menu: null, models: null, active: null, tts: null, physics: null, face: null, plugs: null, hist: null, ai: null, diaryOpen: null };
+  var TABS = ['home', 'menu', 'model', 'voice', 'physics', 'face', 'plugins', 'chat', 'diary', 'sea', 'skills', 'ai'];
+  var NAME = { home: '总览', menu: '菜单（全部功能）', model: '模型', voice: '语音', physics: '物理', face: '面捕', plugins: '插件', chat: '对话', diary: '日记', sea: '记忆海', skills: '技能', ai: 'AI 设置' };
+  var IC = { home: '◈', menu: '☰', model: '▣', voice: '♪', physics: '⚛', face: '☺', plugins: '✦', chat: '✉', diary: '▤', sea: '✷', skills: '✧', ai: '⚙' };
+  var $view, $title, $nav;
 
-  function esc(x) { return String(x == null ? "" : x).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  var toastT = 0;
-  function toast(m) { var t = document.getElementById("toast"); if (!t) return; t.textContent = m; t.className = "toast show"; clearTimeout(toastT); toastT = setTimeout(function () { t.className = "toast"; }, 2600); }
-  function card(k, v, sub) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + (sub ? '<small>' + sub + '</small>' : '') + '</div></div>'; }
-  function slider(label, value, min, max, step) { return '<div class="sl"><span class="lb">' + esc(label) + '</span><input type="range" data-lb="' + esc(label) + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '"><span class="vv">' + value + '</span></div>'; }
+  function esc(x) { return String(x == null ? '' : x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function num(v) { return (v === undefined || v === null) ? '?' : v; }
+  var tmark = 0;
+  function toast(m) { var t = document.getElementById('toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(tmark); tmark = setTimeout(function () { t.classList.remove('on'); }, 2400); }
+  function kv(k, v) { return '<div class="kv"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>'; }
+  function slider(label, key, val, min, max, step) {
+    return '<div class="sl"><span class="sll">' + esc(label) + '</span><input type="range" data-slider="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><span class="slv">' + val + '</span></div>';
+  }
+  function ov(o, k, v) { var r = {}; r[k] = v; return r; }
 
-  async function loadStats() { try { ST.stats = await window.petConsole.stats(); } catch (e) {} }
-  async function refreshFor(t) {
+  /* ---------- 取数 ---------- */
+  async function load(tab) {
     try {
-      if (t === "overview" || t === "diary" || t === "skill") await loadStats();
-      if (t === "overview") {
-        ST.tts = await window.petTts.getConfig();
-        ST.face = await window.petFace.get();
-        ST.plugs = await window.petPlugins.list();
-        ST.active = await window.petModels.active();
-        var pg0 = await window.petPhysics.get(); ST.phys = (pg0 && pg0.physics) || {};
+      if (tab === 'home' || tab === 'voice' || tab === 'diary' || tab === 'skills') S.stats = await PC.stats();
+      if (tab === 'home') {
+        S.tts = await TTS.getConfig(); S.face = await FACE.get(); S.plugs = await PLG.list(); S.active = await MOD.active();
+        var p = await PHY.get(); S.physics = (p && p.physics) || {};
       }
-      if (t === "chat") { var hh = await window.petAi.history(60); ST.hist = Array.isArray(hh) ? hh : ((hh && hh.messages) || []); }
-      if (t === "setting") ST.ai = await window.petAi.getSettings();
-      if (t === "model") { ST.mods = await window.petModels.list(); ST.active = await window.petModels.active(); }
-      if (t === "voice") { ST.tts = await window.petTts.getConfig(); await loadStats(); }
-      if (t === "phys") { var pg = await window.petPhysics.get(); ST.phys = (pg && pg.physics) || {}; }
-      if (t === "face") ST.face = await window.petFace.get();
-      if (t === "plug") ST.plugs = await window.petPlugins.list();
-      if (t === "menu" || t === "plug" || t === "voice" || t === "face" || t === "model" || t === "phys") {
-        var mm = await window.petConsole.menu();
-        ST.menuTree = (mm && mm.tree) || ST.menuTree || [];
+      if (tab === 'menu' || tab === 'model' || tab === 'voice' || tab === 'physics' || tab === 'face' || tab === 'plugins') {
+        var m = await PC.menu(); S.menu = (m && m.tree) || S.menu || [];
       }
+      if (tab === 'model') { S.models = await MOD.list(); S.active = await MOD.active(); }
+      if (tab === 'voice') S.tts = await TTS.getConfig();
+      if (tab === 'physics') { var p2 = await PHY.get(); S.physics = (p2 && p2.physics) || {}; }
+      if (tab === 'face') S.face = await FACE.get();
+      if (tab === 'plugins') S.plugs = await PLG.list();
+      if (tab === 'chat') { var h = await AI.history(60); S.hist = Array.isArray(h) ? h : ((h && h.messages) || []); }
+      if (tab === 'ai') S.ai = await AI.getSettings();
     } catch (e) {}
   }
-  async function commit(tab) { await refreshFor(tab); render(tab); }
-
-  function findMenuByLabel(part) {
+  function findMenuLabel(part) {
     var hit = null;
-    (function walk(nodes) {
-      (nodes || []).forEach(function (it) {
-        if (!it || hit) return;
-        if (it.submenu) { walk(it.submenu); return; }
-        if (it.label && it.label.indexOf(part) >= 0 && it.id && it.enabled !== false) hit = it;
-      });
-    })(ST.menuTree || []);
+    (function walk(ns) { (ns || []).forEach(function (it) { if (!it || hit) return; if (it.submenu) { walk(it.submenu); return; } if (it.label && it.label.indexOf(part) >= 0 && it.id && it.enabled !== false) hit = it; }); })(S.menu || []);
     return hit;
   }
   async function clickMenuLabel(part) {
-    var it = findMenuByLabel(part);
-    if (!it) { toast("找不到菜单项：" + part + "（可能没开）"); return; }
-    try { var r = await window.petConsole.menuClick(it.id); toast((r && r.ok !== false ? "已执行：" : "失败：") + it.label); }
-    catch (e) { toast(String(e.message)); }
+    var it = findMenuLabel(part);
+    if (!it) { toast('找不到菜单项：' + part); return null; }
+    try { var r = await PC.menuClick(it.id); toast((r && r.ok !== false ? '已执行：' : '失败：') + it.label); return r; } catch (e) { toast(String(e.message)); return null; }
   }
 
-  var views = {
-    overview: function () {
-      var s = ST.stats || {}, act = ST.active && ST.active.active, t = ST.tts || {}, f = ST.face || {};
-      var ps = (ST.plugs && ST.plugs.plugins) || [];
-      var onPlug = ps.filter(function (p) { return p.enabled; }).length;
-      var f0 = s.face || {}, pr = f0.props || {}, names = Object.keys(pr).filter(function (k) { return pr[k]; });
-      var ph = ST.phys || {}, md = s.mood || {};
-      function num(v) { return (v === undefined || v === null) ? "?" : v; }
-      function tile(k, v) { return '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
-      var bars = [["mood", "心情"], ["energy", "精力"], ["intimacy", "亲密度"], ["focus", "专注"], ["trust", "信任"]].map(function (p) {
-        var v = Math.max(0, Math.min(100, Number(md[p[0]]) || 0));
-        return '<div class="mb' + (v < 25 ? " warn" : "") + '"><span class="mb-l">' + p[1] + '</span><div class="mb-t"><i style="width:' + v + '%"></i></div><span class="mb-v">' + Math.round(v) + '</span></div>';
-      }).join("");
-      var modelTxt = (act && (act.label || act.name || act.id)) || "—";
-      var voiceTxt = t.enabled ? ("开 · " + num(t.speed) + "×") : "关";
-      var faceTxt = f.enabled ? "运行中" : "关";
-      return '<div class="hero">'
-        + '<div class="hero-main"><div class="lbl">和你的记录</div><div class="big">' + (s.days || 0) + '<span class="unit">天</span></div>'
-        + '<div class="sub">对话 ' + (s.chats || 0) + ' 次 · 日记 ' + ((s.diary || []).length) + ' 篇 · 技能 ' + ((s.skills || []).length) + ' 个</div></div>'
-        + '<div class="hero-side">' + tile("模型", esc(String(modelTxt)).slice(0, 20)) + tile("语音", esc(voiceTxt)) + tile("插件", onPlug + " / " + ps.length) + tile("面捕", esc(faceTxt)) + '</div>'
-        + '</div>'
-        + '<div class="cols" style="margin-top:14px">'
-        + '<div class="panel"><div class="panel-h">情绪值</div>' + bars + '</div>'
-        + '<div>'
-        + '<div class="panel"><div class="panel-h">现在的她</div>'
-        + '<div class="frow"><span class="fl">情绪</span><span class="fc">' + esc(f0.emotion || "平常") + '</span></div>'
-        + '<div class="frow"><span class="fl">装扮</span><span class="fc">' + (names.length ? esc(names.join(" · ")) : "无") + '</span></div>'
-        + '<div class="frow"><span class="fl">体型</span><span class="fc">' + esc(f0.body || "默认体型") + '</span></div>'
-        + '<div class="frow"><span class="fl">手势</span><span class="fc">' + esc(f0.gesture || "default") + '</span></div>'
-        + '</div>'
-        + '<div class="panel"><div class="panel-h">物理</div>'
-        + '<div class="frow"><span class="fl">强度 / 风力</span><span class="fc">' + esc(num(ph.strength)) + ' / ' + esc(num(ph.wind)) + '</span></div>'
-        + '<div class="frow"><span class="fl">拖拽 / 帧率</span><span class="fc">' + esc(num(ph.dragging)) + ' / ' + esc(num(ph.fps)) + '</span></div>'
-        + '<div class="frow"><span class="fl">模式 / 冻结</span><span class="fc">' + esc(ph.mode || "—") + ' / ' + (ph.freeze ? "是" : "否") + '</span></div>'
-        + '</div>'
-        + '<div class="panel"><div class="panel-h">语音</div>'
-        + '<div class="frow"><span class="fl">音色 / 语速</span><span class="fc">' + esc(t.refAudio ? "自定义" : "直出") + ' / ' + esc(num(t.speed)) + '</span></div>'
-        + '<div class="frow"><span class="fl">音量 / 口型</span><span class="fc">' + esc(num(t.volume)) + ' / ' + esc(num(t.mouthGain)) + '</span></div>'
-        + '<div class="frow"><span class="fl">点击朗读</span><span class="fc">' + (t.speakClick ? "开" : "关") + '</span></div>'
-        + '</div>'
-        + '</div></div>'
-        + '<div class="panel" style="margin-top:14px"><div class="panel-h">快速操作</div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" id="ov-chatscene">场景聊天（大窗）</button></div></div>';
-    },
-    menu: function () {
-      function countLeaves(nodes) {
-        var n = 0;
-        (nodes || []).forEach(function (it) { if (!it) return; n += it.submenu ? countLeaves(it.submenu) : 1; });
-        return n;
-      }
-      function leafHtml(it) {
-        if (it.type === "slider") {
-          return '<div class="sl"><span class="lb">' + esc(it.label || "") + '</span><input type="range" data-mid="' + it.id + '" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.value + '"><span class="vv">' + it.value + esc(it.unit || "") + '</span></div>';
-        }
-        var pre = it.checked ? (it.type === "radio" ? "● " : "✓ ") : "";
-        return '<button class="mleaf' + (it.enabled === false ? " dis" : "") + '" data-mid="' + it.id + '">' + pre + esc(it.label || "") + '</button>';
-      }
-      function subHtml(nodes) {
-        return (nodes || []).map(function (it) {
-          if (!it) return "";
-          if (it.submenu) return '<details class="mn-sub"><summary>' + esc(it.label || "") + '</summary><div>' + subHtml(it.submenu) + '</div></details>';
-          return leafHtml(it);
-        }).join("");
-      }
-      var out = '<div class="panel" style="margin-bottom:14px"><div class="panel-h">全部功能</div><div class="frow" style="border:0;padding:0">'
-        + '<span class="fl" style="width:auto;flex:1">原来右键菜单里的全部功能 —— 点一下就等于点菜单</span>'
-        + '<span class="fc" style="flex:0 0 auto;min-width:0"><button class="btn" id="mn-open">全部展开</button><button class="btn" id="mn-close">全部收起</button></span></div></div>';
-      out += '<div class="mn-grid">';
-      (ST.menuTree || []).forEach(function (it) {
-        if (!it || it.type === "separator") return;
-        if (it.submenu) {
-          out += '<details class="mn-card"><summary><span class="mn-label">' + esc(it.label || "") + '</span><span class="mn-badge">' + countLeaves(it.submenu) + '</span></summary><div class="mn-body">' + subHtml(it.submenu) + '</div></details>';
-        } else if (it.type === "slider") {
-          out += '<div class="mn-card"><div class="mn-body">' + leafHtml(it) + '</div></div>';
-        } else {
-          var pre = it.checked ? (it.type === "radio" ? "● " : "✓ ") : "";
-          out += '<button class="mn-flat mleaf' + (it.enabled === false ? " dis" : "") + '" data-mid="' + it.id + '">' + pre + esc(it.label || "") + '</button>';
-        }
-      });
-      out += '</div>';
-      return out;
-    },
-    model: function () {
-      var ms = (ST.mods && ST.mods.models) || [];
-      var act = ST.active && ST.active.active ? ST.active.active.id : "";
-      var tiles = ms.map(function (m) {
-        var on = m.id === act;
-        return '<div class="tile"><h4>' + esc(m.label || m.id) + (on ? ' <span class="chip on" style="font-size:10.5px;vertical-align:2px">当前</span>' : '') + '</h4>'
-          + '<div class="sub">' + (m.ok ? ((m.sizeMB || 0) + "MB · " + (m.textures || []).length + " 张贴图") : esc(m.error || "不可用")) + '</div>'
-          + '<div class="t-foot">' + (on ? '' : '<button class="btn" data-switch="' + esc(m.id) + '" ' + (m.ok ? '' : 'disabled') + '>切换</button>') + '</div></div>';
-      }).join("");
-      return '<div class="panel-h" style="margin-bottom:10px">模型库</div>' + (tiles ? '<div class="tiles">' + tiles + '</div>' : '<div class="empty">没有模型</div>')
-        + '<div class="panel" style="margin-top:16px"><div class="panel-h">导入</div>'
-        + '<div class="muted" style="margin-bottom:8px;font-size:11.5px">也可以把 <b>.zip</b> / <b>模型文件夹</b> / <b>.model3.json</b> 直接拖到桌宠身上 —— 选到上一级文件夹也行（会自动往下找 3 层）</div>'
-        + '<div class="frow"><span class="fl">模型文件夹（.model3.json + .moc3）</span><span class="fc"><button class="btn pri" id="m-import">选文件夹…</button></span></div>'
-        + '<div class="frow"><span class="fl">模型 zip（拖到主窗口也能导入）</span><span class="fc"><button class="btn pri" id="m-zip">选 zip…</button></span></div>'
-        + '<div class="frow"><span class="fl">模型库</span><span class="fc"><button class="btn" data-ml="打开模型库文件夹">打开模型库文件夹</button><button class="btn" data-ml="管理已导入的模型">管理已导入的模型…</button></span></div>'
-        + '</div>';
-    },
-    voice: function () {
-      var t = ST.tts || {};
-      var ter = (ST.stats && ST.stats.ttsError) || "";
-      var ttip = ter ? '<div class="panel warnbox" style="margin-bottom:14px"><div class="panel-h">⚠ 语音服务</div><div class="sub">' + esc(ter) + '（启动后会自动拉起，约 20~45 秒；也可点「启动语音服务」）</div></div>' : '';
-      return '<div class="cols"><div>'
-        + '<div class="panel"><div class="panel-h">开关</div>'
-        + '<div class="frow"><span class="fl">朗读聊天回复</span><span class="fc"><label class="ck"><input type="checkbox" id="v-enabled" ' + (t.enabled ? 'checked' : '') + '> 开</label></span></div>'
-        + '<div class="frow"><span class="fl">点击角色时朗读</span><span class="fc"><label class="ck"><input type="checkbox" id="v-click" ' + (t.speakClick ? 'checked' : '') + '> 开</label></span></div>'
-        + '<div class="frow"><span class="fl">我的音色（RVC）</span><span class="fc"><label class="ck"><input type="checkbox" id="v-rvc" ' + (t.rvcEnabled ? 'checked' : '') + '> 使用 guanguanV1</label></span></div>'
-        + '</div>'
-        + '<div class="panel"><div class="panel-h">音量 / 速度</div>'
-        + slider("说话速度", t.speed || 1.1, 0.5, 2, 0.05)
-        + slider("播放音量", t.volume == null ? 1 : t.volume, 0, 2, 0.05)
-        + slider("口型幅度", t.mouthGain == null ? 1 : t.mouthGain, 0.2, 2, 0.05)
-        + '</div>'
-        + '</div><div>'
-        + ttip
-        + '<div class="panel"><div class="panel-h">服务</div>'
-        + '<div class="frow"><span class="fl">试听一句</span><span class="fc"><button class="btn pri" id="v-test">试听</button><span class="sub">走 9880 → RVC → 40k</span></span></div>'
-        + '<div class="frow"><span class="fl">快捷操作</span><span class="fc"><button class="btn" data-ml="启动语音服务">启动语音服务</button><button class="btn" data-ml="检查语音服务">检查语音服务…</button><button class="btn" data-ml="选择参考音频">选择参考音频…</button><button class="btn" data-ml="设置语音引擎目录">设置语音引擎目录…</button></span></div>'
-        + '<div class="frow"><span class="fl">参考音频</span><span class="fc"><span class="sub">' + esc(t.refAudio || "（未设置）") + '</span></span></div>'
-        + '<div class="frow"><span class="fl">探测</span><span class="fc"><span class="sub" id="v-probe">探测中…</span></span></div>'
-        + '</div>'
-        + '</div></div>';
-    },
-    phys: function () {
-      var p = ST.phys || {};
-      return '<div class="cols"><div class="panel"><div class="panel-h">物理</div>'
-        + slider("物理强度", p.strength == null ? 50 : p.strength, 0, 100, 1)
-        + slider("风力", p.wind == null ? 40 : p.wind, 0, 100, 1)
-        + slider("拖拽力度", p.dragging == null ? 50 : p.dragging, 0, 100, 1)
-        + '</div>'
-        + '<div><div class="panel"><div class="panel-h">解算</div>'
-        + '<div class="frow"><span class="fl">解算帧率</span><span class="fc">' + [0, 30, 60, 120].map(function (v) { return '<button class="btn' + (p.fps === v ? ' on' : '') + '" data-fps="' + v + '">' + (v === 0 ? "同步" : v + "Hz") + '</button>'; }).join("") + '</span></div>'
-        + '<div class="frow"><span class="fl">调试</span><span class="fc"><label class="ck"><input type="checkbox" id="p-freeze" ' + (p.freeze ? 'checked' : '') + '> 冻结物理</label></span></div>'
-        + '<div class="frow"><span class="fl">恢复</span><span class="fc"><button class="btn" data-ml="恢复物理默认值">恢复物理默认值</button></span></div>'
-        + '</div></div></div>';
-    },
-    face: function () {
-      var f = ST.face || {}; var cc = f.cfg || {};
-      var btn = function (key, v) { return '<button class="btn' + (Math.abs((cc[key] || 1.4) - v) < 0.01 ? ' on' : '') + '" data-gain="' + key + ':' + v + '">×' + v + '</button>'; };
-      return '<div class="cols"><div class="panel"><div class="panel-h">面捕</div>'
-        + '<div class="frow"><span class="fl">开关</span><span class="fc"><label class="ck"><input type="checkbox" id="f-enabled" ' + (f.enabled ? 'checked' : '') + '> 开启面捕</label><span class="muted">' + esc((f.state && f.state.label) || f.status || "") + '</span></span></div>'
-        + '<div class="frow"><span class="fl">检测帧率</span><span class="fc">' + [15, 20, 30].map(function (v) { return '<button class="btn' + (cc.detectFps === v ? ' on' : '') + '" data-fps2="' + v + '">' + v + ' fps</button>'; }).join("") + '</span></div>'
-        + '<div class="frow"><span class="fl">头部灵敏度</span><span class="fc">' + [0.6, 1.0, 1.4].map(function (v) { return btn("head", v); }).join("") + '</span></div>'
-        + '<div class="frow"><span class="fl">口型灵敏度</span><span class="fc">' + [0.6, 1.0, 1.4].map(function (v) { return btn("mouth", v); }).join("") + '</span></div>'
-        + '<div class="frow"><span class="fl">眼球灵敏度</span><span class="fc">' + [0.6, 1.0, 1.4].map(function (v) { return btn("eye", v); }).join("") + '</span></div>'
-        + '</div>'
-        + '<div><div class="panel"><div class="panel-h">校准 / 诊断</div>'
-        + '<div class="frow"><span class="fl">操作</span><span class="fc"><button class="btn" data-ml="校准中立位">校准中立位</button><button class="btn" data-ml="重新标定">重新标定</button><button class="btn" data-ml="查看面捕诊断">查看面捕诊断…</button></span></div>'
-        + '<div class="sub" style="padding-top:6px;line-height:1.7">' + esc(f.privacy || "") + '</div>'
-        + '</div></div></div>';
-    },
-    plug: function () {
-      var ps = (ST.plugs && ST.plugs.plugins) || [];
-      if (!ps.length) return '<div class="empty">没有插件</div>';
-      var pn = (ST.menuTree || []).filter(function (x) { return x && x.label === "插件"; })[0];
-      var subs = (pn && pn.submenu) || [];
-      function actsFor(p) {
-        for (var i = 0; i < subs.length; i++) {
-          var s = subs[i];
-          if (s && s.submenu && (s.label || "").indexOf(p.name || p.id) >= 0) {
-            return (s.submenu || []).filter(function (x) { return x && x.label && !x.submenu && x.enabled !== false; });
-          }
-        }
-        return [];
-      }
-      return '<div class="panel" style="margin-bottom:14px"><div class="panel-h">插件 ' + ps.length + ' 个</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="pl-scan">重新扫描</button><button class="btn" id="pl-dir">打开插件目录</button><button class="btn" id="pl-log">查看插件日志</button></div></div>'
-        + '<div class="tiles">' + ps.map(function (p) {
-          var acts = actsFor(p).map(function (a) { return '<button class="btn menu-act" data-mid="' + esc(a.id) + '">' + esc(a.label) + '</button>'; }).join("");
-          return '<div class="tile"><h4>' + esc(p.name || p.id) + ' <span class="muted" style="font-size:11px;font-weight:400">v' + esc(p.version || "") + '</span></h4>'
-            + '<div class="sub">' + esc((p.description || "").slice(0, 80)) + (p.description ? ' · ' : '') + esc(p.statusText || p.status || "") + (p.error ? " · " + esc(String(p.error).slice(0, 60)) : "") + '</div>'
-            + (acts ? '<div class="t-acts">' + acts + '</div>' : '')
-            + '<div class="t-foot"><button class="btn' + (p.enabled ? ' on' : '') + '" data-plug="' + esc(p.id) + '">' + (p.enabled ? "已启用" : "已停用") + '</button></div>'
-            + '</div>';
-        }).join("") + '</div>';
-    },
-    chat: function () {
-      var hs = ST.hist || [];
-      var list = hs.length ? hs.map(function (x) {
-        var t = x.content || x.text || ""; if (typeof t !== "string") t = JSON.stringify(t);
-        var me = x.role === "user";
-        return '<div class="chatline' + (me ? ' me' : '') + '"><span class="who">' + esc(x.role || "") + '</span><span class="cm">' + esc(t).slice(0, 400) + '</span></div>';
-      }).join("") : '<div class="empty">还没有对话记录</div>';
-      return '<div class="composer"><input id="chat-in" placeholder="和她说点什么…（回车发送）"><button class="btn pri" id="chat-send">发送</button></div>'
-        + '<div class="panel" id="chat-live" style="display:none;padding:10px 14px;margin-bottom:10px"><span class="sub" id="chat-reply"></span></div>'
-        + list;
-    },
-    diary: function () {
-      var d = (ST.stats && ST.stats.diary) || [];
-      if (!d.length) return '<div class="empty">还没有日记</div>';
-      var body = "";
-      if (ST.diaryOpen) body = '<div class="daybody"><div style="font-weight:700;margin-bottom:8px">' + esc(ST.diaryOpen.date) + '</div><div class="sub" style="white-space:pre-wrap;font-size:12.5px;line-height:1.7">' + esc(ST.diaryOpen.text) + '</div></div>';
-      return body + '<div class="daylist">' + d.map(function (x) {
-        return '<div class="daycard" data-date="' + esc(x.date) + '"><span class="d">' + esc(x.date) + '</span><span class="muted">' + Math.round((x.size || 0) / 1024) + ' KB</span><span class="sub" style="margin-left:auto">点击看正文 →</span></div>';
-      }).join("") + '</div>';
-    },
-    setting: function () {
-      var s = ST.ai || {};
-      var inp = "width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:11px;padding:8px 11px;color:var(--tx);background:rgba(255,255,255,.05);font:inherit;outline:none";
-      return '<div class="cols"><div class="panel"><div class="panel-h">AI 设置（大肥鱼对话）</div>'
-        + '<div class="frow"><span class="fl">API Key</span><span class="fc"><input id="ai-key" type="password" placeholder="' + esc(s.hasKey ? ("已设置（来源 " + (s.keySource || "config") + "）· 留空不改动") : "sk-…") + '" style="' + inp + '"></span></div>'
-        + '<div class="frow"><span class="fl">接口地址 baseURL</span><span class="fc"><input id="ai-url" value="' + esc(s.baseURL || "") + '" style="' + inp + '"></span></div>'
-        + '<div class="frow"><span class="fl">模型</span><span class="fc"><input id="ai-model" value="' + esc(s.model || "") + '" style="' + inp + '"></span></div>'
-        + '<div class="frow"><span class="fl">人设 system prompt</span><span class="fc"><textarea id="ai-persona" placeholder="留空用默认「大肥鱼」" style="' + inp + ';min-height:88px;resize:vertical">' + esc(s.personaIsDefault ? "" : (s.persona || "")) + '</textarea></span></div>'
-        + '<div class="frow"><span class="fl">温度</span><span class="fc"><input id="ai-temp" type="number" step="0.05" min="0" max="2" value="' + (s.temperature == null ? 0.8 : s.temperature) + '" style="' + inp + '"></span></div>'
-        + '<div class="frow"><span class="fl">单条上限 tokens</span><span class="fc"><input id="ai-max" type="number" step="50" min="50" value="' + (s.maxTokens == null ? 1200 : s.maxTokens) + '" style="' + inp + '"></span></div>'
-        + '<div class="frow"><span class="fl">操作</span><span class="fc"><button class="btn pri" id="ai-save">保存</button><button class="btn" id="ai-clear">清空 API Key</button><span class="muted" id="ai-who">' + (s.hasKey ? "已配置 Key" : "还没配置 Key") + '</span></span></div>'
-        + '</div>'
-        + '<div><div class="panel"><div class="panel-h">说明</div><div class="sub" style="line-height:1.9">思考模式固定关闭（thinking disabled）：桌宠要的是首字快。<br>记忆库在本地 sqlite，Key 与记忆都不出本机。</div></div></div>'
-        + '</div>';
-    },
-    skill: function () {
-      var s = (ST.stats && ST.stats.skills) || [];
-      if (!s.length) return '<div class="empty">没有技能</div>';
-      return '<div class="panel" style="margin-bottom:14px"><div class="panel-h">技能搜索</div><input id="sk-q" placeholder="搜索技能（名字 / 描述）…" style="width:100%;max-width:520px"></div>'
-        + '<div id="sk-list" class="tiles">' + s.map(function (k) {
-          var n = typeof k === "string" ? k : k.name;
-          var d = typeof k === "string" ? "" : (k.description || "");
-          var w = typeof k === "string" ? "" : (k.whenToUse || "");
-          return '<div class="tile sk-item" data-desc="' + esc((n + " " + d + " " + w).toLowerCase()) + '"><h4>' + esc(n) + '</h4>'
-            + (d ? '<div class="sub" style="margin-top:3px">' + esc(d).slice(0, 190) + '</div>' : '')
-            + (w ? '<div class="sub" style="color:#8fa7ff;margin-top:3px">' + esc(w).slice(0, 120) + '</div>' : '')
-            + '<div class="t-foot"><button class="btn sk-use" data-name="' + esc(n) + '">在聊天用</button></div></div>';
-        }).join("") + '</div>';
-    }
-  };
-
-  views.memorysea = function () {
-    return '<div class="msWrap" id="msWrap"><iframe id="msFrame" src="memorysea/index.html" style="width:100%;height:100%;border:0;display:block;background:#05060b"></iframe></div>';
-  };
-
-  function render(tab) {
-    ST.tab = tab;
-    h.textContent = TITLES[tab] || tab;
-    el.innerHTML = (views[tab] || views.overview)();
-    el.classList.remove("viewin"); void el.offsetWidth; el.classList.add("viewin");
-    h.classList.remove("h1in"); void h.offsetWidth; h.classList.add("h1in");
-    [].forEach.call(navEl.querySelectorAll("button"), function (b) { b.className = b.getAttribute("data-tab") === tab ? "on" : ""; });
-    bind(tab);
+  /* ---------- 12 个页面 ---------- */
+  function vHome() {
+    var s = S.stats || {}, t = S.tts || {}, f = S.face || {}, ph = S.physics || {}, md = s.mood || {};
+    var ps = (S.plugs && S.plugs.plugins) || []; var act = S.active && S.active.active;
+    var f0 = s.face || {}; var names = Object.keys(f0.props || {}).filter(function (k) { return f0.props[k]; });
+    var bars = [['mood', '心情'], ['energy', '精力'], ['intimacy', '亲密度'], ['focus', '专注'], ['trust', '信任']].map(function (p) {
+      var v = Math.max(0, Math.min(100, Number(md[p[0]]) || 0));
+      return '<div class="mr' + (v < 25 ? ' warn' : '') + '"><span class="ml">' + p[1] + '</span><div class="mt"><i style="width:' + v + '%"></i></div><span class="mv">' + Math.round(v) + '</span></div>';
+    }).join('');
+    function card(k, v) { return '<div class="card"><div class="ct">' + k + '</div><div class="cv">' + v + '</div></div>'; }
+    return '<div class="g">'
+      + '<div class="hero"><div class="hl">和你的记录</div><div class="hnum">' + (s.days || 0) + '<small>天</small></div><div class="hs">对话 ' + (s.chats || 0) + ' 次 · 日记 ' + ((s.diary || []).length) + ' 篇 · 技能 ' + ((s.skills || []).length) + ' 个</div></div>'
+      + card('模型', esc((act && (act.label || act.name || act.id)) || '—'))
+      + card('语音', t.enabled ? ('开 · ' + num(t.speed) + '×') : '关')
+      + card('插件', ps.filter(function (p) { return p.enabled; }).length + ' / ' + ps.length)
+      + card('面捕', f.enabled ? '运行中' : '关')
+      + '</div>'
+      + '<div class="g2" style="margin-top:14px">'
+      + '<div class="box"><div class="bt">情绪值</div>' + bars + '</div>'
+      + '<div>'
+      + '<div class="box"><div class="bt">现在的她</div>'
+      + kv('情绪', esc(f0.emotion || '平常')) + kv('装扮', names.length ? esc(names.join(' · ')) : '无') + kv('体型', esc(f0.body || '默认体型')) + kv('手势', esc(f0.gesture || 'default'))
+      + '</div>'
+      + '<div class="box"><div class="bt">物理</div>'
+      + kv('强度 / 风力', esc(num(ph.strength)) + ' / ' + esc(num(ph.wind)))
+      + kv('拖拽 / 帧率', esc(num(ph.dragging)) + ' / ' + esc(num(ph.fps)))
+      + kv('模式 / 冻结', esc(ph.mode || '—') + ' / ' + (ph.freeze ? '是' : '否'))
+      + '</div>'
+      + '<div class="box"><div class="bt">语音</div>'
+      + kv('音色 / 语速', (t.refAudio ? '自定义' : '直出') + ' / ' + esc(num(t.speed)))
+      + kv('音量 / 口型', esc(num(t.volume)) + ' / ' + esc(num(t.mouthGain)))
+      + kv('点击朗读', t.speakClick ? '开' : '关')
+      + '</div>'
+      + '</div></div>'
+      + '<div class="box" style="margin-top:14px"><div class="bt">快捷操作</div><button class="btn pri" data-act="chatscene">打开场景聊天（大窗）</button></div>';
   }
 
-  function bind(tab) {
-    // 通用：菜单项按钮（data-ml）
-    [].forEach.call(el.querySelectorAll("[data-ml]"), function (b) {
-      b.onclick = function () { clickMenuLabel(b.getAttribute("data-ml")); };
+  function vMenu() {
+    var tree = S.menu || [];
+    function count(ns) { var n = 0; (ns || []).forEach(function (it) { if (!it) return; n += it.submenu ? count(it.submenu) : 1; }); return n; }
+    function leaf(it) {
+      if (it.type === 'slider') return '<div class="sl"><span class="sll">' + esc(it.label || '') + '</span><input type="range" data-mslide="' + it.id + '" min="' + it.min + '" max="' + it.max + '" step="' + it.step + '" value="' + it.value + '"><span class="slv">' + it.value + esc(it.unit || '') + '</span></div>';
+      var pre = it.checked ? (it.type === 'radio' ? '● ' : '✓ ') : '';
+      return '<button class="mleaf' + (it.enabled === false ? ' dis' : '') + '" data-act="mleaf" data-id="' + esc(it.id) + '">' + pre + esc(it.label || '') + '</button>';
+    }
+    function sub(ns) {
+      return (ns || []).map(function (it) {
+        if (!it) return '';
+        if (it.submenu) return '<details><summary class="msub" style="cursor:pointer">' + esc(it.label || '') + '</summary><div>' + sub(it.submenu) + '</div></details>';
+        return leaf(it);
+      }).join('');
+    }
+    var h = '<div class="box" style="margin-bottom:14px"><div class="bt">全部功能</div><div class="kv" style="border:0;padding:0"><span class="k" style="width:auto;flex:1">点一下 = 点菜单一次</span><span class="v" style="flex:0 0 auto"><button class="btn" data-act="menu-open">全部展开</button><button class="btn" data-act="menu-close">全部收起</button></span></div></div><div class="mn">';
+    tree.forEach(function (it) {
+      if (!it || it.type === 'separator') return;
+      if (it.submenu) h += '<details class="mcard"><summary><span class="mlb">' + esc(it.label || '') + '</span><span class="mbd">' + count(it.submenu) + '</span></summary><div class="mbody">' + sub(it.submenu) + '</div></details>';
+      else if (it.type === 'slider') h += '<div class="mcard"><div class="mbody">' + leaf(it) + '</div></div>';
+      else { var pre = it.checked ? (it.type === 'radio' ? '● ' : '✓ ') : ''; h += '<button class="mleaf mflat' + (it.enabled === false ? ' dis' : '') + '" data-act="mleaf" data-id="' + esc(it.id) + '">' + pre + esc(it.label || '') + '</button>'; }
     });
-    // 通用：滑杆 → 设置
-    [].forEach.call(el.querySelectorAll("input[type=range]"), function (r) {
-      var lb = r.getAttribute("data-lb");
-      var vv = r.nextElementSibling;
-      if (lb) r.addEventListener("input", function () { if (vv) vv.textContent = r.value; });
-      if (lb) r.addEventListener("change", async function () {
-        var v = Number(r.value);
-        try {
-          if (lb === "说话速度") { await window.petTts.setConfig({ speed: v }); await commit("voice"); }
-          else if (lb === "播放音量") { await window.petTts.setConfig({ volume: v }); await commit("voice"); }
-          else if (lb === "口型幅度") { await window.petTts.setConfig({ mouthGain: v }); await commit("voice"); }
-          else if (lb === "物理强度") { await window.petPhysics.set({ strength: v }); await commit("phys"); }
-          else if (lb === "风力") { await window.petPhysics.set({ wind: v }); await commit("phys"); }
-          else if (lb === "拖拽力度") { await window.petPhysics.set({ dragging: v }); await commit("phys"); }
-        } catch (e) { toast("设置失败: " + e.message); }
-      });
-    });
+    return h + '</div>';
+  }
 
-    if (tab === "menu") {
-      var mo = document.getElementById("mn-open"), mc = document.getElementById("mn-close");
-      if (mo) mo.onclick = function () { [].forEach.call(el.querySelectorAll("details.mn-card"), function (d) { d.open = true; }); };
-      if (mc) mc.onclick = function () { [].forEach.call(el.querySelectorAll("details.mn-card"), function (d) { d.open = false; }); };
-      [].forEach.call(el.querySelectorAll(".mleaf"), function (b) {
-        b.onmouseenter = function () { b.style.background = "rgba(140,160,255,.12)"; };
-        b.onmouseleave = function () { b.style.background = "transparent"; };
-        b.onclick = async function () {
-          try { var r = await window.petConsole.menuClick(b.getAttribute("data-mid")); toast(r && r.ok !== false ? "已执行：" + b.textContent.replace(/^[●✓]\\s*/, "") : ("失败: " + (r && r.error || ""))); }
-          catch (e) { toast(String(e.message)); }
-          // 命令是异步走渲染进程 → uiState 上报的，点完立刻拉还是旧值（竞态）→ 延时 650ms 再重拉 + 重画（保留展开状态）
-          setTimeout(async function () { try { var op = [].map.call(el.querySelectorAll("details.mn-card"), function (d) { return d.open; }); var mmx = await window.petConsole.menu(); ST.menuTree = (mmx && mmx.tree) || ST.menuTree; render("menu"); [].forEach.call(el.querySelectorAll("details.mn-card"), function (d, i) { if (op[i]) d.open = true; }); } catch (e) {} }, 650);
-        };
-      });
-      [].forEach.call(el.querySelectorAll("input[data-mid]"), function (r) {
-        r.onchange = async function () { try { await window.petConsole.menuSlide(r.getAttribute("data-mid"), Number(r.value)); } catch (e) { toast(String(e.message)); } };
-      });
+  function vModel() {
+    var ms = (S.models && S.models.models) || [];
+    var act = S.active && S.active.active ? S.active.active.id : '';
+    var tiles = ms.map(function (m) {
+      var on = m.id === act;
+      return '<div class="tile"><h4>' + esc(m.label || m.id) + (on ? ' <span class="chip on">当前</span>' : '') + '</h4>'
+        + '<div class="ts">' + (m.ok ? ((m.sizeMB || 0) + 'MB · ' + (m.textures || []).length + ' 张贴图') : esc(m.error || '不可用')) + '</div>'
+        + (on ? '' : '<div class="ta"><button class="btn" data-act="model-switch" data-id="' + esc(m.id) + '"' + (m.ok ? '' : ' disabled') + '>切换</button></div>')
+        + '</div>';
+    }).join('');
+    return '<div class="bt" style="margin-bottom:10px">模型库</div>' + (tiles ? '<div class="tiles">' + tiles + '</div>' : '<div class="empty">没有模型</div>')
+      + '<div class="box" style="margin-top:16px"><div class="bt">导入</div>'
+      + '<div class="ts mut" style="margin-bottom:4px">也可以把 .zip / 模型文件夹 / .model3.json 直接拖到桌宠身上</div>'
+      + kv('模型文件夹', '<button class="btn pri" data-act="model-import">选文件夹…</button>')
+      + kv('模型 zip', '<button class="btn pri" data-act="model-zip">选 zip…</button>')
+      + kv('模型库', '<button class="btn" data-act="mlabel" data-label="打开模型库文件夹">打开模型库文件夹</button><button class="btn" data-act="mlabel" data-label="管理已导入的模型">管理已导入的模型…</button>')
+      + '</div>';
+  }
+
+  function vVoice() {
+    var t = S.tts || {}; var ter = (S.stats && S.stats.ttsError) || '';
+    var warn = ter ? '<div class="box" style="border-color:rgba(255,120,120,.35);background:rgba(255,80,80,.08);margin-bottom:14px"><div class="bt">⚠ 语音服务</div><div class="ts warn">' + esc(ter) + '（启动后会自动拉起，约 20~45 秒）</div></div>' : '';
+    return '<div class="g2">'
+      + '<div><div class="box"><div class="bt">开关</div>'
+      + kv('朗读聊天回复', '<label class="tog"><input type="checkbox" data-tog="enabled"' + (t.enabled ? ' checked' : '') + '> 开</label>')
+      + kv('点击时朗读', '<label class="tog"><input type="checkbox" data-tog="speakClick"' + (t.speakClick ? ' checked' : '') + '> 开</label>')
+      + kv('我的音色 RVC', '<label class="tog"><input type="checkbox" data-tog="rvcEnabled"' + (t.rvcEnabled ? ' checked' : '') + '> guanguanV1</label>')
+      + '</div>'
+      + '<div class="box"><div class="bt">音量 / 速度</div>'
+      + slider('说话速度', 'speed', t.speed || 1.1, 0.5, 2, 0.05)
+      + slider('播放音量', 'volume', t.volume == null ? 1 : t.volume, 0, 2, 0.05)
+      + slider('口型幅度', 'mouthGain', t.mouthGain == null ? 1 : t.mouthGain, 0.2, 2, 0.05)
+      + '</div></div>'
+      + '<div>' + warn
+      + '<div class="box"><div class="bt">服务</div>'
+      + kv('试听一句', '<button class="btn pri" data-act="tts-test">试听</button><span class="ts mut">走 9880 → RVC → 40k</span>')
+      + kv('快捷操作', '<button class="btn" data-act="mlabel" data-label="启动语音服务">启动语音服务</button><button class="btn" data-act="mlabel" data-label="检查语音服务">检查语音服务…</button><button class="btn" data-act="mlabel" data-label="选择参考音频">选择参考音频…</button><button class="btn" data-act="mlabel" data-label="设置语音引擎目录">设置语音引擎目录…</button>')
+      + kv('参考音频', '<span class="ts mut">' + esc(t.refAudio || '—') + '</span>')
+      + kv('探测', '<span class="ts mut" id="probeOut">探测中…</span>')
+      + '</div></div></div>';
+  }
+
+  function vPhysics() {
+    var p = S.physics || {};
+    return '<div class="g2"><div class="box"><div class="bt">物理</div>'
+      + slider('物理强度', 'strength', p.strength == null ? 50 : p.strength, 0, 100, 1)
+      + slider('风力', 'wind', p.wind == null ? 40 : p.wind, 0, 100, 1)
+      + slider('拖拽力度', 'dragging', p.dragging == null ? 50 : p.dragging, 0, 100, 1)
+      + '</div><div><div class="box"><div class="bt">解算</div>'
+      + kv('解算帧率', [0, 30, 60, 120].map(function (v) { return '<button class="btn' + (p.fps === v ? ' on' : '') + '" data-act="phys-fps" data-v="' + v + '">' + (v === 0 ? '同步' : v + 'Hz') + '</button>'; }).join(''))
+      + kv('调试', '<label class="tog"><input type="checkbox" data-tog="freeze"' + (p.freeze ? ' checked' : '') + '> 冻结物理</label>')
+      + kv('恢复', '<button class="btn" data-act="mlabel" data-label="恢复物理默认值">恢复物理默认值</button>')
+      + '</div></div></div>';
+  }
+
+  function vFace() {
+    var f = S.face || {}, cc = f.cfg || {};
+    function gains(k) { return [0.6, 1.0, 1.4].map(function (v) { return '<button class="btn' + (Math.abs((cc[k] || 1.4) - v) < 0.01 ? ' on' : '') + '" data-act="face-gain" data-k="' + k + '" data-v="' + v + '">×' + v + '</button>'; }).join(''); }
+    return '<div class="g2"><div class="box"><div class="bt">面捕</div>'
+      + kv('开关', '<label class="tog"><input type="checkbox" data-tog="faceEnabled"' + (f.enabled ? ' checked' : '') + '> 开启面捕</label><span class="ts mut">' + esc((f.state && f.state.label) || f.status || '') + '</span>')
+      + kv('检测帧率', [15, 20, 30].map(function (v) { return '<button class="btn' + (cc.detectFps === v ? ' on' : '') + '" data-act="face-fps" data-v="' + v + '">' + v + ' fps</button>'; }).join(''))
+      + kv('头部灵敏度', gains('head'))
+      + kv('口型灵敏度', gains('mouth'))
+      + kv('眼球灵敏度', gains('eye'))
+      + '</div><div><div class="box"><div class="bt">校准 / 诊断</div>'
+      + kv('操作', '<button class="btn" data-act="mlabel" data-label="校准中立位">校准中立位</button><button class="btn" data-act="mlabel" data-label="重新标定">重新标定</button><button class="btn" data-act="mlabel" data-label="查看面捕诊断">查看面捕诊断…</button>')
+      + (f.privacy ? '<div class="ts mut" style="padding-top:6px">' + esc(f.privacy) + '</div>' : '')
+      + '</div></div></div>';
+  }
+
+  function vPlugins() {
+    var ps = (S.plugs && S.plugs.plugins) || [];
+    if (!ps.length) return '<div class="empty">没有插件</div>';
+    var pn = (S.menu || []).filter(function (x) { return x && x.label === '插件'; })[0];
+    var subs = (pn && pn.submenu) || [];
+    function actsFor(p) {
+      for (var i = 0; i < subs.length; i++) { var s = subs[i]; if (s && s.submenu && (s.label || '').indexOf(p.name || p.id) >= 0) return (s.submenu || []).filter(function (x) { return x && x.label && !x.submenu && x.enabled !== false; }); }
+      return [];
     }
-    if (tab === "overview") {
-      var oc = document.getElementById("ov-chatscene");
-      if (oc) oc.onclick = function () { try { window.petConsole.openChatScene(); } catch (e) {} };
+    var tiles = ps.map(function (p) {
+      var acts = actsFor(p).map(function (a) { return '<button class="btn" data-act="mleaf" data-id="' + esc(a.id) + '">' + esc(a.label) + '</button>'; }).join('');
+      return '<div class="tile"><h4>' + esc(p.name || p.id) + ' <span class="mut" style="font-size:11px;font-weight:400">v' + esc(p.version || '') + '</span></h4>'
+        + '<div class="ts">' + esc((p.description || '').slice(0, 80)) + (p.description ? ' · ' : '') + esc(p.statusText || p.status || '') + (p.error ? ' · ' + esc(String(p.error).slice(0, 60)) : '') + '</div>'
+        + (acts ? '<div class="ta">' + acts + '</div>' : '')
+        + '<div class="ta"><button class="btn' + (p.enabled ? ' on' : '') + '" data-act="plug-toggle" data-id="' + esc(p.id) + '">' + (p.enabled ? '已启用' : '已停用') + '</button></div></div>';
+    }).join('');
+    return '<div class="box" style="margin-bottom:14px"><div class="bt">插件 ' + ps.length + ' 个</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="plug-rescan">重新扫描</button><button class="btn" data-act="plug-dir">打开插件目录</button><button class="btn" data-act="plug-log">查看插件日志</button></div></div>'
+      + '<div class="tiles">' + tiles + '</div>';
+  }
+
+  function vChat() {
+    var hs = S.hist || [];
+    var list = hs.length ? hs.map(function (x) {
+      var t = x.content || x.text || ''; if (typeof t !== 'string') t = JSON.stringify(t);
+      var me = x.role === 'user';
+      return '<div class="bub' + (me ? ' me' : '') + '"><span class="w">' + esc(x.role || '') + '</span><span class="t">' + esc(t).slice(0, 400) + '</span></div>';
+    }).join('') : '<div class="empty">还没有对话记录</div>';
+    return '<div class="send"><input id="chatIn" placeholder="和她说点什么…（回车发送）"><button class="btn pri" data-act="chat-send">发送</button></div>'
+      + '<div class="box" id="chatLive" style="display:none;padding:10px 14px;margin-bottom:10px"><span class="ts mut" id="chatOut"></span></div>'
+      + list;
+  }
+
+  function vDiary() {
+    var d = (S.stats && S.stats.diary) || [];
+    if (!d.length) return '<div class="empty">还没有日记</div>';
+    var body = S.diaryOpen ? '<div class="daybody"><div style="font-weight:700;margin-bottom:8px">' + esc(S.diaryOpen.date) + '</div><div class="ts mut" style="white-space:pre-wrap;line-height:1.75">' + esc(S.diaryOpen.text) + '</div></div>' : '';
+    return body + '<div class="days">' + d.map(function (x) {
+      return '<div class="day" data-act="diary-open" data-date="' + esc(x.date) + '"><span class="dd">' + esc(x.date) + '</span><span class="ds">' + Math.round((x.size || 0) / 1024) + ' KB</span><span class="ds" style="margin-left:auto">点击看正文 →</span></div>';
+    }).join('') + '</div>';
+  }
+
+  function vSea() { return '<div class="sea"><iframe src="memorysea/index.html"></iframe></div>'; }
+
+  function vSkills() {
+    var s = (S.stats && S.stats.skills) || [];
+    if (!s.length) return '<div class="empty">没有技能</div>';
+    return '<div class="box" style="margin-bottom:14px"><div class="bt">技能搜索</div><input id="skillQ" placeholder="搜索技能（名字 / 描述）…" style="width:100%;max-width:480px"></div>'
+      + '<div class="tiles">' + s.map(function (k) {
+        var n = typeof k === 'string' ? k : k.name;
+        var d = typeof k === 'string' ? '' : (k.description || '');
+        var w = typeof k === 'string' ? '' : (k.whenToUse || '');
+        return '<div class="tile" data-desc="' + esc((n + ' ' + d + ' ' + w).toLowerCase()) + '"><h4>' + esc(n) + '</h4>'
+          + (d ? '<div class="ts" style="margin-top:3px">' + esc(d).slice(0, 190) + '</div>' : '')
+          + (w ? '<div class="ts" style="color:#8fa7ff;margin-top:3px">' + esc(w).slice(0, 120) + '</div>' : '')
+          + '<div class="ta"><button class="btn" data-act="skill-use" data-name="' + esc(n) + '">在聊天用</button></div></div>';
+      }).join('') + '</div>';
+  }
+
+  function vAi() {
+    var s = S.ai || {};
+    return '<div class="g2"><div class="box"><div class="bt">AI 设置（大肥鱼对话）</div>'
+      + kv('API Key', '<input id="aiKey" type="password" placeholder="' + esc(s.hasKey ? ('已设置（来源 ' + (s.keySource || 'config') + '）· 留空不改动') : 'sk-…') + '">')
+      + kv('接口地址', '<input id="aiUrl" value="' + esc(s.baseURL || '') + '">')
+      + kv('模型', '<input id="aiModel" value="' + esc(s.model || '') + '">')
+      + kv('人设', '<textarea id="aiPersona" placeholder="留空用默认「大肥鱼」" style="min-height:80px">' + esc(s.personaIsDefault ? '' : (s.persona || '')) + '</textarea>')
+      + kv('温度', '<input id="aiTemp" type="number" step="0.05" min="0" max="2" value="' + (s.temperature == null ? 0.8 : s.temperature) + '">')
+      + kv('单条上限 tokens', '<input id="aiMax" type="number" step="50" min="50" value="' + (s.maxTokens == null ? 1200 : s.maxTokens) + '">')
+      + kv('操作', '<button class="btn pri" data-act="ai-save">保存</button><button class="btn" data-act="ai-clear">清空 API Key</button><span class="ts mut" id="aiWho">' + (s.hasKey ? '已配置 Key' : '还没配置 Key') + '</span>')
+      + '</div>'
+      + '<div><div class="box"><div class="bt">说明</div><div class="ts mut" style="line-height:1.9">思考模式固定关闭（thinking disabled）：桌宠要的是首字快。<br>记忆库在本地 sqlite，Key 与记忆都不出本机。</div></div></div>'
+      + '</div>';
+  }
+
+  var VIEWS = { home: vHome, menu: vMenu, model: vModel, voice: vVoice, physics: vPhysics, face: vFace, plugins: vPlugins, chat: vChat, diary: vDiary, sea: vSea, skills: vSkills, ai: vAi };
+
+  /* ---------- 渲染 / 导航 ---------- */
+  function render() {
+    var t = S.tab;
+    $title.textContent = NAME[t] || t;
+    $view.innerHTML = (VIEWS[t] || vHome)();
+    $view.classList.remove('in'); void $view.offsetWidth; $view.classList.add('in');
+    [].forEach.call($nav.children, function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
+    after(t);
+  }
+  function after(t) {
+    if (t === 'voice') {
+      (async function () { try { var p = await TTS.probe(); var pe = document.getElementById('probeOut'); if (pe) pe.textContent = p && p.ok ? ('GPT-SoVITS 在线 ' + p.ms + 'ms') : '服务不在线（点上面「启动语音服务」）'; } catch (e) {} })();
     }
-    if (tab === "model") {
-      [].forEach.call(el.querySelectorAll('[data-switch]'), function (b) {
-        b.onclick = async function () {
-          b.disabled = true;
-          try { var r = await window.petModels.switchTo(b.getAttribute("data-switch")); toast(r && r.ok ? "已切换，正在重载模型…" : ("失败: " + (r && r.error || ""))); if (r && r.ok) setTimeout(function () { window.petModels.reload(); }, 400); }
-          catch (e) { toast(String(e.message)); }
-          b.disabled = false;
-        };
-      });
-      var im = document.getElementById("m-import"); if (im) im.onclick = function () { window.petModels.import(); };
-      var zp = document.getElementById("m-zip"); if (zp) zp.onclick = function () { window.petModels.importZipDialog(); };
-    }
-    if (tab === "voice") {
-      var ge = document.getElementById("v-enabled"), gc = document.getElementById("v-click"), gr = document.getElementById("v-rvc");
-      if (ge) ge.onchange = async function () { await window.petTts.setConfig({ enabled: ge.checked }); await commit("voice"); };
-      if (gc) gc.onchange = async function () { await window.petTts.setConfig({ speakClick: gc.checked }); await commit("voice"); };
-      if (gr) gr.onchange = async function () { await window.petTts.setConfig({ rvcEnabled: gr.checked }); await commit("voice"); };
-      var vt = document.getElementById("v-test");
-      if (vt) vt.onclick = async function () {
-        vt.disabled = true; vt.textContent = "合成中…";
+  }
+  async function go(t) {
+    S.tab = t; render();
+    await load(t);
+    if (S.tab === t) render();
+  }
+
+  function sendChat() {
+    var inp = document.getElementById('chatIn'); if (!inp) return;
+    var t = (inp.value || '').trim(); if (!t) return;
+    inp.value = '';
+    try { AI.send('c' + Date.now().toString(36), t); toast('已发送'); } catch (e) { toast(String(e.message)); }
+  }
+
+  /* ---------- 事件（全部委托） ---------- */
+  document.addEventListener('click', async function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-tab],[data-act]') : null;
+    if (!b) return;
+    if (b.hasAttribute('data-tab')) { go(b.getAttribute('data-tab')); return; }
+    var act = b.getAttribute('data-act');
+    try {
+      if (act === 'chatscene') { PC.openChatScene(); return; }
+      if (act === 'mleaf') {
+        var r = await PC.menuClick(b.getAttribute('data-id'));
+        toast(r && r.ok !== false ? ('已执行：' + (b.textContent || '').replace(/^[●✓]s*/, '').trim()) : ('失败: ' + ((r && r.error) || '')));
+        if (S.tab === 'menu') {
+          var open = [].map.call($view.querySelectorAll('details.mcard'), function (d) { return d.open; });
+          setTimeout(async function () { await load('menu'); if (S.tab !== 'menu') return; render(); [].forEach.call($view.querySelectorAll('details.mcard'), function (d, i) { if (open[i]) d.open = true; }); }, 650);
+        }
+        return;
+      }
+      if (act === 'menu-open') { [].forEach.call($view.querySelectorAll('details.mcard'), function (d) { d.open = true; }); return; }
+      if (act === 'menu-close') { [].forEach.call($view.querySelectorAll('details.mcard'), function (d) { d.open = false; }); return; }
+      if (act === 'model-switch') {
+        b.disabled = true;
+        var sw = await MOD.switchTo(b.getAttribute('data-id'));
+        toast(sw && sw.ok ? '已切换，正在重载模型…' : ('失败: ' + ((sw && sw.error) || '')));
+        if (sw && sw.ok) setTimeout(function () { try { MOD.reload(); } catch (e) {} }, 400);
+        await load('model'); if (S.tab === 'model') render();
+        return;
+      }
+      if (act === 'model-import') { MOD.import(); return; }
+      if (act === 'model-zip') { MOD.importZipDialog(); return; }
+      if (act === 'tts-test') {
+        b.disabled = true; var old = b.textContent; b.textContent = '合成中…';
         try {
-          var r = await window.petTts.speak("你好呀，我是大肥鱼。");
-          if (r && r.ok && r.audio) { var au = new Audio("data:audio/wav;base64," + r.audio); try { au.volume = Math.min(1, (ST.tts && ST.tts.volume) || 1); } catch (e) {} au.play(); toast("试听 " + (r.ms || 0) + "ms"); }
-          else toast("合成失败: " + ((r && r.error) || "?"));
+          var sr = await TTS.speak('你好呀，我是大肥鱼。');
+          if (sr && sr.ok && sr.audio) { var au = new Audio('data:audio/wav;base64,' + sr.audio); try { au.volume = Math.min(1, (S.tts && S.tts.volume) || 1); } catch (e) {} au.play(); toast('试听 ' + (sr.ms || 0) + 'ms'); }
+          else toast('合成失败: ' + ((sr && sr.error) || '?'));
         } catch (e) { toast(String(e.message)); }
-        vt.disabled = false; vt.textContent = "试听";
-      };
-  (async function () { try { var p = await window.petTts.probe(); var pe = document.getElementById("v-probe"); if (pe) pe.textContent = p && p.ok ? ("GPT-SoVITS 在线 " + p.ms + "ms") : ("服务不在线（点上面「启动语音服务」）"); } catch (e) {} })();
-    }
-    if (tab === "phys") {
-      [].forEach.call(el.querySelectorAll("[data-fps]"), function (b) { b.onclick = async function () { try { await window.petPhysics.set({ fps: Number(b.getAttribute("data-fps")) }); await commit("phys"); } catch (e) { toast(String(e.message)); } }; });
-      var pf = document.getElementById("p-freeze"); if (pf) pf.onchange = async function () { try { await window.petPhysics.set({ freeze: pf.checked }); await commit("phys"); } catch (e) { toast(String(e.message)); } };
-    }
-    if (tab === "face") {
-      var fe = document.getElementById("f-enabled"); if (fe) fe.onchange = async function () { try { await window.petFace.set({ enabled: fe.checked }); await commit("face"); } catch (e) { toast(String(e.message)); } };
-      [].forEach.call(el.querySelectorAll("[data-fps2]"), function (b) { b.onclick = async function () { try { await window.petFace.set({ detectFps: Number(b.getAttribute("data-fps2")) }); await commit("face"); } catch (e) { toast(String(e.message)); } }; });
-      [].forEach.call(el.querySelectorAll("[data-gain]"), function (b) {
-        b.onclick = async function () {
-          var p = b.getAttribute("data-gain").split(":");
-          var patch = {}; patch[p[0]] = Number(p[1]);
-          try { await window.petFace.set(patch); await commit("face"); } catch (e) { toast(String(e.message)); }
-        };
-      });
-    }
-    if (tab === "plug") {
-      [].forEach.call(el.querySelectorAll("[data-plug]"), function (b) {
-        b.onclick = async function () {
-          var id = b.getAttribute("data-plug");
-          var p = ((ST.plugs && ST.plugs.plugins) || []).filter(function (x) { return x.id === id; })[0];
-          try { if (p && p.enabled) await window.petPlugins.disable(id); else await window.petPlugins.enable(id); await commit("plug"); }
-          catch (e) { toast(String(e.message)); }
-        };
-      });
-      [].forEach.call(el.querySelectorAll(".menu-act"), function (b) {
-        b.onclick = async function () {
-          var mid = b.getAttribute("data-mid"); b.disabled = true;
-          try { var r = await window.petConsole.menuClick(mid); toast(r && r.ok !== false ? ("已执行：" + b.textContent) : ("失败: " + (r && r.error || ""))); }
-          catch (e) { toast(String(e.message)); }
-          b.disabled = false;
-        };
-      });
-      var sc = document.getElementById("pl-scan"); if (sc) sc.onclick = async function () { try { await window.petPlugins.rescan(); await commit("plug"); toast("已重新扫描"); } catch (e) { toast(String(e.message)); } };
-      var dr = document.getElementById("pl-dir"); if (dr) dr.onclick = function () { window.petPlugins.openDir(); };
-      var lg2 = document.getElementById("pl-log"); if (lg2) lg2.onclick = function () { window.petPlugins.openLog(); };
-    }
-    if (tab === "chat") {
-      var inp = document.getElementById("chat-in"), sb = document.getElementById("chat-send");
-      function doSend() {
-        var t = (inp.value || "").trim(); if (!t) return;
-        inp.value = "";
-        try { window.petAi.send("c" + Date.now().toString(36), t); toast("已发送"); } catch (e) { toast(String(e.message)); }
+        b.disabled = false; b.textContent = old;
+        return;
       }
-      if (sb) sb.onclick = doSend;
-      if (inp) inp.onkeydown = function (e) { if (e.key === "Enter") doSend(); };
-    }
-    if (tab === "diary") {
-      [].forEach.call(el.querySelectorAll("[data-date]"), function (r) {
-        r.onclick = async function () {
-          try { var x = await window.petConsole.diaryRead(r.getAttribute("data-date")); if (x && x.ok) { ST.diaryOpen = { date: x.date, text: x.text }; render("diary"); } else toast("读不到: " + (x && x.error || "")); }
-          catch (e) { toast(String(e.message)); }
+      if (act === 'phys-fps') { await PHY.set({ fps: Number(b.getAttribute('data-v')) }); await load('physics'); if (S.tab === 'physics') render(); return; }
+      if (act === 'face-fps') { await FACE.set({ detectFps: Number(b.getAttribute('data-v')) }); await load('face'); if (S.tab === 'face') render(); return; }
+      if (act === 'face-gain') { var patch = {}; patch[b.getAttribute('data-k')] = Number(b.getAttribute('data-v')); await FACE.set(patch); await load('face'); if (S.tab === 'face') render(); return; }
+      if (act === 'plug-toggle') {
+        var pid = b.getAttribute('data-id');
+        var pp = ((S.plugs && S.plugs.plugins) || []).filter(function (x) { return x.id === pid; })[0];
+        if (pp && pp.enabled) await PLG.disable(pid); else await PLG.enable(pid);
+        await load('plugins'); if (S.tab === 'plugins') render();
+        return;
+      }
+      if (act === 'plug-rescan') { await PLG.rescan(); await load('plugins'); if (S.tab === 'plugins') render(); toast('已重新扫描'); return; }
+      if (act === 'plug-dir') { PLG.openDir(); return; }
+      if (act === 'plug-log') { PLG.openLog(); return; }
+      if (act === 'diary-open') {
+        var dr = await PC.diaryRead(b.getAttribute('data-date'));
+        if (dr && dr.ok) { S.diaryOpen = { date: dr.date, text: dr.text }; render(); }
+        else toast('读不到: ' + ((dr && dr.error) || ''));
+        return;
+      }
+      if (act === 'skill-use') {
+        var nm = b.getAttribute('data-name');
+        AI.send('sk' + Date.now().toString(36), '请用 ' + nm + ' 这个技能来帮我。');
+        toast('已发给大肥鱼：用「' + nm + '」技能');
+        return;
+      }
+      if (act === 'ai-save') {
+        var patch2 = {
+          baseURL: (document.getElementById('aiUrl').value || '').trim(),
+          model: (document.getElementById('aiModel').value || '').trim(),
+          persona: (document.getElementById('aiPersona').value || '').trim(),
+          temperature: Number(document.getElementById('aiTemp').value),
+          maxTokens: Number(document.getElementById('aiMax').value)
         };
-      });
+        var kk = (document.getElementById('aiKey').value || '').trim();
+        if (kk) patch2.apiKey = kk;
+        var rr = await AI.setSettings(patch2);
+        S.ai = rr; toast('设置已保存'); await load('ai'); if (S.tab === 'ai') render();
+        return;
+      }
+      if (act === 'ai-clear') {
+        var cr = await AI.setSettings({ clearKey: true });
+        S.ai = cr; toast('API Key 已清空'); await load('ai'); if (S.tab === 'ai') render();
+        return;
+      }
+      if (act === 'chat-send') { sendChat(); return; }
+      if (act === 'mlabel') { await clickMenuLabel(b.getAttribute('data-label')); return; }
+    } catch (e) { toast(String((e && e.message) || e)); }
+  });
+
+  document.addEventListener('change', async function (ev) {
+    var el = ev.target; if (!el || !el.getAttribute) return;
+    try {
+      if (el.hasAttribute('data-slider')) {
+        var k = el.getAttribute('data-slider'), v = Number(el.value);
+        if (S.tab === 'voice') await TTS.setConfig(ov(0, k, v));
+        else if (S.tab === 'physics') await PHY.set(ov(0, k, v));
+        await load(S.tab); render();
+      } else if (el.hasAttribute('data-mslide')) {
+        await PC.menuSlide(el.getAttribute('data-mslide'), Number(el.value));
+      } else if (el.hasAttribute('data-tog')) {
+        var k2 = el.getAttribute('data-tog');
+        if (k2 === 'enabled' || k2 === 'speakClick' || k2 === 'rvcEnabled') await TTS.setConfig(ov(0, k2, el.checked));
+        else if (k2 === 'freeze') await PHY.set({ freeze: el.checked });
+        else if (k2 === 'faceEnabled') await FACE.set({ enabled: el.checked });
+        await load(S.tab); render();
+      }
+    } catch (e) { toast(String((e && e.message) || e)); }
+  });
+
+  document.addEventListener('input', function (ev) {
+    var el = ev.target; if (!el || !el.getAttribute) return;
+    if (el.hasAttribute('data-slider') && el.nextElementSibling) el.nextElementSibling.textContent = el.value;
+    if (el.id === 'skillQ') {
+      var q = el.value.trim().toLowerCase();
+      [].forEach.call($view.querySelectorAll('.tile[data-desc]'), function (t) { t.style.display = (!q || t.getAttribute('data-desc').indexOf(q) >= 0) ? '' : 'none'; });
     }
-    if (tab === "setting") {
-      var sv = document.getElementById("ai-save");
-      if (sv) sv.onclick = async function () {
-        var patch = {
-          baseURL: (document.getElementById("ai-url").value || "").trim(),
-          model: (document.getElementById("ai-model").value || "").trim(),
-          persona: (document.getElementById("ai-persona").value || "").trim(),
-          temperature: Number(document.getElementById("ai-temp").value),
-          maxTokens: Number(document.getElementById("ai-max").value),
-        };
-        var kv = (document.getElementById("ai-key").value || "").trim();
-        if (kv) patch.apiKey = kv;
-        try { var r = await window.petAi.setSettings(patch); ST.ai = r; toast("设置已保存"); await commit("setting"); }
-        catch (e) { toast("保存失败：" + String(e.message || e)); }
-      };
-      var cl = document.getElementById("ai-clear");
-      if (cl) cl.onclick = async function () {
-        try { var r = await window.petAi.setSettings({ clearKey: true }); ST.ai = r; toast("API Key 已清空"); await commit("setting"); }
-        catch (e) { toast(String(e.message || e)); }
-      };
-    }
-    if (tab === "skill") {
-      var q = document.getElementById("sk-q");
-      if (q) q.oninput = function () {
-        var v = q.value.trim().toLowerCase();
-        [].forEach.call(el.querySelectorAll(".sk-item"), function (r) { r.style.display = (!v || (r.getAttribute("data-desc") || "").indexOf(v) >= 0) ? "" : "none"; });
-      };
-      [].forEach.call(el.querySelectorAll(".sk-use"), function (b) {
-        b.onclick = function () {
-          try { var id = "sk" + Date.now().toString(36); window.petAi.send(id, "请用 " + b.getAttribute("data-name") + " 这个技能来帮我。"); toast("已发给大肥鱼：用「" + b.getAttribute("data-name") + "」技能"); }
-          catch (e) { toast(String(e.message)); }
-        };
-      });
-    }
-    if (tab === "memorysea") { try { initMemorySea(); } catch (e) {} }
-  }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.target && ev.target.id === 'chatIn' && ev.key === 'Enter') sendChat();
+  });
 
-  // ==== 记忆海：3D 星海（Project Fatfish 自己的界面；数据来自 console:memorysea）====
-  var MS = null;
-  function msHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-  function msRand(seed) { var s = (seed || 1) >>> 0; return function () { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }
-  function msKindName(k) { return k === "user" ? "他说的" : k === "ai" ? "她说的" : k === "fact" ? "记得的事" : k === "summary" ? "摘要" : "记忆文件"; }
-  function msColor(k) { return k === "user" ? "#8fb3ff" : k === "ai" ? "#c3a4ff" : k === "fact" ? "#ffd479" : k === "summary" ? "#6fe3c1" : "#8fa3c8"; }
-
-  function msLayout(data) {
-    var groups = data.groups || [], nodes = data.nodes || [], G = Math.max(1, groups.length);
-    var centers = {};
-    groups.forEach(function (g, i) {
-      var phi = Math.acos(1 - 2 * (i + 0.5) / G);
-      var theta = Math.PI * (1 + Math.sqrt(5)) * i;
-      var inner = (g.id === "facts" || g.id === "sum");
-      var r0 = inner ? 0.28 : 1.0;
-      centers[g.id] = [Math.sin(phi) * Math.cos(theta) * r0, Math.cos(phi) * r0 * 0.7, Math.sin(phi) * Math.sin(theta) * r0];
-    });
-    var byG = {};
-    nodes.forEach(function (n) { (byG[n.g] = byG[n.g] || []).push(n); });
-    Object.keys(byG).forEach(function (gid) {
-      var arr = byG[gid], ct = centers[gid] || [0, 0, 0];
-      var R = Math.min(0.42, 0.10 + 0.075 * Math.sqrt(arr.length));
-      var rnd = msRand(msHash(gid) || 7);
-      arr.forEach(function (n) {
-        var u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, s = Math.sqrt(1 - u * u);
-        var rad = R * Math.pow(rnd(), 0.45);
-        n.p = [ct[0] + s * Math.cos(th) * rad, ct[1] + u * rad * 0.8, ct[2] + s * Math.sin(th) * rad];
-      });
-    });
-    MS.groups = groups.map(function (g) { return { id: g.id, label: g.label, kind: g.kind, c: centers[g.id] || [0, 0, 0], n: (byG[g.id] || []).length }; });
-    MS.nodes = nodes;
-  }
-
-  function msProject(p, w, h) {
-    var cy = Math.cos(MS.rotY), sy = Math.sin(MS.rotY), cx = Math.cos(MS.rotX), sx = Math.sin(MS.rotX);
-    var x = p[0] * cy + p[2] * sy;
-    var z0 = -p[0] * sy + p[2] * cy;
-    var y = p[1] * cx - z0 * sx;
-    var z = p[1] * sx + z0 * cx;
-    var d = 3.2;
-    var k = Math.min(w, h) * 0.36 * MS.zoom;
-    var f = d / Math.max(0.6, d - z);
-    return { x: w / 2 + x * k * f, y: h / 2 - y * k * f, z: z, s: f, k: k };
-  }
-
-  function msShowDetail(n) {
-    var det = document.getElementById("msDetail"); if (!det) return;
-    det.style.display = "block"; det.innerHTML = "";
-    var x = document.createElement("span"); x.className = "msx"; x.textContent = "×";
-    x.onclick = function () { det.style.display = "none"; MS.sel = null; };
-    var h4 = document.createElement("h4"); h4.textContent = (n.title ? n.title + " · " : "") + msKindName(n.k);
-    var d = document.createElement("div"); d.textContent = n.text || "（空）";
-    det.appendChild(x); det.appendChild(h4); det.appendChild(d);
-  }
-
-  function msDraw() {
-    var cv = document.getElementById("msCv"); if (!cv) return;
-    var wrap = cv.parentNode, W = wrap.clientWidth, H = wrap.clientHeight; if (!W || !H) return;
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    var g = cv.getContext("2d");
-    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    if (!MS.bgStars) { MS.bgStars = []; var rg = msRand(12345); for (var i = 0; i < 220; i++) MS.bgStars.push([rg(), rg(), rg() * 1.4 + 0.3, rg() * 0.5 + 0.15]); }
-    for (var i = 0; i < MS.bgStars.length; i++) { var bs = MS.bgStars[i]; g.globalAlpha = bs[3]; g.fillStyle = "#cdd6ff"; g.beginPath(); g.arc(bs[0] * W, bs[1] * H, bs[2], 0, 6.283); g.fill(); }
-    g.globalAlpha = 1;
-    var scr = [];
-    for (var i = 0; i < MS.nodes.length; i++) { var n = MS.nodes[i]; if (!MS.opts[n.k]) continue; scr.push([n, msProject(n.p, W, H)]); }
-    scr.sort(function (a, b) { return a[1].z - b[1].z; });
-    MS.screen = []; MS.pos = {};
-    for (var i = 0; i < scr.length; i++) { var q = scr[i]; MS.screen.push({ n: q[0], x: q[1].x, y: q[1].y, r: Math.max(7, 2.4 * q[1].s + 4) }); MS.pos[q[0].id] = q[1]; }
-    // 星团连线
-    for (var gi = 0; gi < MS.groups.length; gi++) {
-      var gg = MS.groups[gi]; if (!gg.n) continue;
-      var cp = msProject(gg.c, W, H);
-      g.strokeStyle = "rgba(157,139,255,0.09)"; g.lineWidth = 1;
-      for (var i = 0; i < scr.length; i++) { if (scr[i][0].g !== gg.id) continue; g.beginPath(); g.moveTo(cp.x, cp.y); g.lineTo(scr[i][1].x, scr[i][1].y); g.stroke(); }
-    }
-    // 星点
-    for (var i = 0; i < scr.length; i++) {
-      var n2 = scr[i][0], p2 = scr[i][1];
-      var rad = Math.max(1.2, 2.4 * p2.s);
-      g.globalAlpha = Math.max(0.18, Math.min(1, 0.4 + (p2.z + 1) * 0.4));
-      g.fillStyle = msColor(n2.k); g.beginPath(); g.arc(p2.x, p2.y, rad, 0, 6.283); g.fill();
-    }
-    g.globalAlpha = 1;
-    var hov = MS.hover || MS.sel;
-    if (hov && MS.pos[hov.id]) {
-      var hp = MS.pos[hov.id];
-      g.strokeStyle = "#ffffff"; g.globalAlpha = 0.9; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(hp.x, hp.y, Math.max(6, 2.4 * hp.s + 5), 0, 6.283); g.stroke(); g.globalAlpha = 1;
-    }
-    // 星团名字
-    g.font = "12px -apple-system, 'Microsoft YaHei UI', sans-serif"; g.textAlign = "center";
-    for (var gi2 = 0; gi2 < MS.groups.length; gi2++) {
-      var g2 = MS.groups[gi2]; if (!g2.n) continue;
-      var c2 = msProject(g2.c, W, H);
-      g.globalAlpha = 0.7; g.fillStyle = "#b9c4ff"; g.fillText(g2.label, c2.x, c2.y - 9);
-    }
-    g.globalAlpha = 1;
-  }
-
-  function msTick() {
-    if (!document.getElementById("msCv") || !MS) return;
-    if (!MS.drag) MS.rotY += 0.0012;
-    try { msDraw(); } catch (e) {}
-    MS.raf = requestAnimationFrame(msTick);
-  }
-
-  function initMemorySea() {
-    var f = document.getElementById("msFrame"); if (!f) return;
-    var state = { data: null, gotReady: false };
-    var post = function () { try { if (state.data) f.contentWindow.postMessage({ type: "ms-data", data: state.data }, "*"); } catch (e) {} };
-    window.addEventListener("message", function (e) {
-      try { if (e.data && e.data.type === "ms-ready") { state.gotReady = true; post(); } } catch (x) {}
-    });
-    (async function () {
-      try { state.data = await window.petConsole.memorySea(); } catch (e) {}
-      post();
-      window.__msLastData = state.data;
-    })();
-  }
-
-  // ---- 全局：聊天流式监听 ----
-  var chatDraft = "";
+  /* ---------- 聊天流式 ---------- */
+  var draft = '';
   try {
-    window.petAi.onChunk(function (d) {
+    AI.onChunk(function (d) {
       if (!d) return;
-      chatDraft += (d.delta || "");
-      var box = document.getElementById("chat-live");
-      if (box) { box.style.display = ""; var rp = document.getElementById("chat-reply"); if (rp) rp.textContent = chatDraft; }
+      draft += (d.delta || '');
+      var box = document.getElementById('chatLive'); if (!box) return;
+      box.style.display = '';
+      var out = document.getElementById('chatOut'); if (out) out.textContent = draft;
     });
-    window.petAi.onDone(function (d) { chatDraft = ""; setTimeout(function () { if (ST.tab === "chat") refreshFor("chat").then(function () { render("chat"); }); }, 600); });
-    window.petAi.onError(function (d) { chatDraft = ""; toast("聊天失败：" + ((d && d.message) || "")); });
+    AI.onDone(function () { draft = ''; setTimeout(async function () { if (S.tab === 'chat') { await load('chat'); render(); } }, 600); });
+    AI.onError(function (d) { draft = ''; toast('聊天失败：' + ((d && d.message) || '')); });
   } catch (e) {}
 
-  // ---- 导航 ----
-  TABS.forEach(function (t) {
-    var b = document.createElement("button");
-    b.setAttribute("data-tab", t);
-    b.innerHTML = '<span class="icode">' + (ICONS[t] || "·") + '</span><span>' + TITLES[t] + '</span>';
-    b.onclick = function () { render(t); (async function () { try { await refreshFor(t); } catch (e) {} if (ST.tab === t) render(t); })(); };
-    navEl.appendChild(b);
-  });
-
-  // ---- 互动增强：光标光球 / 卡片 spotlight / 按钮 ripple ----
-  var glow = document.createElement("div");
-  glow.id = "cursorGlow";
-  document.body.appendChild(glow);
-  document.addEventListener("pointermove", function (e) {
-    glow.style.transform = "translate(" + e.clientX + "px," + e.clientY + "px) translate(-50%,-50%)";
-    var t = e.target && e.target.closest ? e.target.closest(".card,.row") : null;
-    if (t) {
-      var r = t.getBoundingClientRect();
-      t.style.setProperty("--mx", (e.clientX - r.left) + "px");
-      t.style.setProperty("--my", (e.clientY - r.top) + "px");
-    }
-  });
-  document.addEventListener("pointerdown", function (e) {
-    var b = e.target && e.target.closest ? e.target.closest("button") : null;
-    if (!b) return;
-    var r = b.getBoundingClientRect();
-    var d = Math.max(r.width, r.height) * 0.95;
-    var s = document.createElement("span");
-    s.className = "ripple";
-    s.style.width = s.style.height = d + "px";
-    s.style.left = (e.clientX - r.left - d / 2) + "px";
-    s.style.top = (e.clientY - r.top - d / 2) + "px";
-    b.appendChild(s);
-    setTimeout(function () { try { s.remove(); } catch (x) {} }, 520);
-  });
-
-      (async function () {
-    await refreshFor("overview");
-    await refreshFor("model"); await refreshFor("voice"); await refreshFor("phys"); await refreshFor("face"); await refreshFor("plug"); await refreshFor("chat"); await refreshFor("menu"); await refreshFor("setting");
-    render("overview");
-  })();
+  /* ---------- 启动 ---------- */
+  $nav = document.getElementById('nav');
+  $title = document.getElementById('title');
+  $view = document.getElementById('view');
+  $nav.innerHTML = TABS.map(function (t) { return '<button class="ni" data-tab="' + t + '"><i>' + IC[t] + '</i>' + NAME[t] + '</button>'; }).join('');
+  go('home');
 })();
 </script>
 </body>
