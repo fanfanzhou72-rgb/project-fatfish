@@ -793,6 +793,26 @@ function openConsole() {
   } catch (e) { console.log("[pet-main] 打开控制台失败", String(e)); }
 }
 
+// ---- QQ 接入面板（独立窗口 · app://local/qq.html）----
+let qqWin = null;
+function openQQPanel() {
+  try {
+    if (qqWin && !qqWin.isDestroyed()) { qqWin.show(); qqWin.focus(); return; }
+    qqWin = new BrowserWindow({
+      width: 940, height: 800, minWidth: 780, minHeight: 560,
+      title: "大肥鱼 · QQ 接入",
+      backgroundColor: "#0a0a12",
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false },
+    });
+    qqWin.loadURL("app://local/qq.html");
+    qqWin.once("ready-to-show", () => { try { qqWin.show(); } catch {} });
+    qqWin.on("closed", () => { qqWin = null; });
+    console.log("[pet-main] 打开 QQ 接入面板");
+  } catch (e) { console.log("[pet-main] 打开 QQ 接入面板失败", String(e)); }
+}
+
 // ---- 聊天场景窗（大窗）：全屏 Live2D + 底部聊天栏（app://local/chat.html）----
 let chatSceneWin = null;
 let sceneHidden = false;   // 场景窗开着：桌面小窗「隐身」→ 它的鼠标/抚摸/悬停互动全部停掉（只留 509 参数还在算）
@@ -1605,6 +1625,7 @@ function menuTemplate() {
     getCfgPath: () => CFG_PATH,
     openConsole,
   openChatScene,
+    openQQPanel,
     checkUpdate: checkUpdateManual,
     // menu.mjs「从 zip 导入模型…」用 —— 0.4.10 新加菜单项，实参里漏了 → 点了什么都不发生
     importModelZip: () => { try { ctx.importModelZip && ctx.importModelZip(); } catch (e) { log("[menu] zip 导入失败", String(e)); } },

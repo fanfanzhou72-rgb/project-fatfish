@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Project Fatfish · QQ 接入</title>
+<style>
+:root{
+  --bg:#08080d; --tx:#f5f5fb; --dim:rgba(255,255,255,.55); --line:rgba(255,255,255,.09);
+  --ig:linear-gradient(135deg,#7c5cff 0%,#f54ea2 55%,#ffb347 100%);
+  --ok:#5ef0b4; --warn:#ffb347; --err:#ff6b6b;
+  --ff:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.55 var(--ff);-webkit-font-smoothing:antialiased;overflow-y:auto}
+::-webkit-scrollbar{width:9px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:9px;border:2px solid transparent;background-clip:content-box}
+.bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.bg i{position:absolute;border-radius:50%;filter:blur(120px);opacity:.45;mix-blend-mode:screen;}
+.bg i:nth-child(1){width:560px;height:560px;left:-150px;top:-180px;background:#7c5cff}
+.bg i:nth-child(2){width:500px;height:500px;right:-120px;top:-90px;background:#f54ea2}
+.bg i:nth-child(3){width:620px;height:620px;left:35%;bottom:-330px;background:#00c4ff}
+.wrap{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:26px 30px 60px}
+.kick{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);display:flex;align-items:center;gap:7px}
+.kick::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ig)}
+h1{margin:6px 0 4px;font-size:38px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+.sub{color:var(--dim);font-size:12.5px;margin-bottom:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid var(--line);background:rgba(255,255,255,.06)}
+.pill.ok{color:var(--ok);border-color:rgba(94,240,180,.4);background:rgba(94,240,180,.1)}
+.pill.off{color:var(--dim)}
+.pill.err{color:var(--err);border-color:rgba(255,107,107,.4);background:rgba(255,107,107,.1)}
+.rowhead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+@media (max-width:860px){.cols{grid-template-columns:1fr}}
+.box{border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.012));padding:14px 18px;backdrop-filter:blur(10px)}
+.box + .box{margin-top:14px}
+.bt{display:flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.bt::before{content:"";width:13px;height:3px;border-radius:3px;background:var(--ig)}
+.kv{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.07);flex-wrap:wrap}
+.kv:last-child{border-bottom:0}
+.kv .k{width:104px;flex-shrink:0;font-size:12px;color:var(--dim)}
+.kv .v{flex:1;min-width:0;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kv .v input[type=text],.kv .v input[type=number]{flex:1;min-width:120px}
+input[type=text],input[type=number],input[type=password],textarea{color:var(--tx);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;font-size:12.5px;outline:none;transition:border-color .16s,box-shadow .16s;width:100%}
+input:focus,textarea:focus{border-color:rgba(139,123,255,.65);box-shadow:0 0 0 3px rgba(139,123,255,.18)}
+input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
+.mono{font-family:ui-monospace,Consolas,"Cascadia Mono",monospace;font-size:11.5px}
+.btn{appearance:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:600;color:var(--tx);background:rgba(255,255,255,.075);cursor:pointer;transition:transform .14s,background .16s,box-shadow .2s,border-color .16s;white-space:nowrap}
+.btn:hover{background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.26);transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.btn:active{transform:scale(.96)}
+.btn.pri{background:var(--ig);border-color:transparent;box-shadow:0 8px 22px rgba(245,78,162,.28)}
+.btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:none}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.note{font-size:11.5px;color:var(--dim);line-height:1.7}
+.log{border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.28);padding:10px 14px;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all;line-height:1.65}
+.log .l{color:rgba(255,255,255,.62)}
+.log .l.e{color:#ff9b9b}
+.log .l.w{color:#ffd28a}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,12px);opacity:0;pointer-events:none;z-index:99;padding:9px 16px;border-radius:999px;background:rgba(18,18,26,.94);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(14px);font-size:12px;transition:opacity .22s,transform .22s;max-width:80vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.tiny{font-size:11px;color:rgba(255,255,255,.38)}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="wrap">
+  <div class="kick">插件 · QQ 接入（OneBot v11 / NapCat）</div>
+  <div class="rowhead">
+    <div>
+      <h1>QQ 接入</h1>
+      <div class="sub">QQ 消息 → 桌宠（DSH）回复 → 发回 QQ · 白名单 + 扫码登录</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span id="st" class="pill off">读取中…</span>
+      <button class="btn" data-act="refresh">刷新</button>
+    </div>
+  </div>
+
+  <div class="cols" style="margin-top:16px">
+    <div>
+      <div class="box">
+        <div class="bt">状态</div>
+        <div class="kv"><span class="k">插件</span><span class="v" id="v-plug">—</span></div>
+        <div class="kv"><span class="k">上报口</span><span class="v" id="v-port">—</span></div>
+        <div class="kv"><span class="k">OneBot</span><span class="v" id="v-ob">—</span></div>
+        <div class="kv"><span class="k">登录 QQ</span><span class="v" id="v-qq">—</span></div>
+        <div class="kv"><span class="k">白名单</span><span class="v" id="v-allow">—</span></div>
+      </div>
+      <div class="box">
+        <div class="bt">快捷操作</div>
+        <div class="acts">
+          <button class="btn" data-act="menu" data-label="查看状态">查看状态</button>
+          <button class="btn" data-act="menu" data-label="QQ 接入 · 开关">开 / 关</button>
+          <button class="btn pri" data-act="menu" data-label="QQ 扫码登录">QQ 扫码登录</button>
+          <button class="btn" data-act="menu" data-label="发测试消息">发测试消息</button>
+          <button class="btn" data-act="menu" data-label="打开配置文件">打开配置文件</button>
+          <button class="btn" data-act="menu" data-label="重读配置">重读配置</button>
+        </div>
+        <div class="note" style="margin-top:10px">插件跑在桌宠的插件宿主里；QQ 账号由你自己扫码（NapCat）。<br>扫描/登录页地址见下「NapCat WebUI」。</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="box">
+        <div class="bt">配置 · plugin-config.json → qq-bridge</div>
+        <div class="kv"><span class="k">启用</span><span class="v"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-enabled"> enabled（打开后开始监听 / 收消息）</label></span></div>
+        <div class="kv"><span class="k">本地端口</span><span class="v"><input id="f-port" type="number" min="1" max="65535" step="1"></span></div>
+        <div class="kv"><span class="k">OneBot 地址</span><span class="v"><input id="f-onebot" type="text" placeholder="http://127.0.0.1:3000"></span></div>
+        <div class="kv"><span class="k">NapCat WebUI</span><span class="v"><input id="f-webui" type="text" placeholder="http://127.0.0.1:6099/webui"></span></div>
+        <div class="kv"><span class="k">私聊白名单</span><span class="v"><input id="f-users" type="text" placeholder="QQ 号，逗号/空格分隔（留空 = 不回）"></span></div>
+        <div class="kv"><span class="k">群白名单</span><span class="v"><input id="f-groups" type="text" placeholder="群号，逗号/空格分隔"></span></div>
+        <div class="kv"><span class="k">群里必须 @</span><span class="v"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-at"> groupRequireAt</label></span></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn pri" data-act="save">保存并重读配置</button>
+          <button class="btn" data-act="reload">重新读取</button>
+          <span class="tiny" id="f-note">改动会写回 plugin-config.json 的 qq-bridge 段</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="box" style="margin-top:14px">
+    <div class="bt">最近日志（qq-bridge）</div>
+    <div class="log mono" id="log">读取中…</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  'use strict';
+  var P = window.petPlugins, C = window.petConsole;
+  var S = { cfg: null, dirty: false, logs: [], plug: null };
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var tm = 0;
+  function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tm); tm = setTimeout(function () { t.classList.remove('on'); }, 2400); }
+  function list(v) { if (Array.isArray(v)) return v.map(String); return String(v == null ? '' : v).split(/[\s,，;；]+/).filter(Boolean); }
+
+  async function loadLogs() {
+    try { var r = await P.logTail(1200); S.logs = (r && r.lines) || []; } catch (e) { S.logs = []; }
+    var qq = S.logs.filter(function (l) { return /\[qq-bridge\]|\[qq\]/.test(l); }).slice(-80);
+    var box = $('log');
+    box.innerHTML = qq.length ? qq.map(function (l) {
+      var cls = /\[error\]/.test(l) ? 'e' : (/\[warn\]/.test(l) ? 'w' : '');
+      return '<div class="l ' + cls + '">' + esc(l.replace(/^\[([^\]]+)\]\s*/, '[$1] ')) + '</div>';
+    }).join('') : '<span class="l">（还没有 qq-bridge 日志）</span>';
+    return qq;
+  }
+
+  function deriveStatus(qqLines) {
+    var joined = qqLines.join('\n');
+    var online = false, nick = '', uin = '';
+    var m;
+    var reOn = /NapCat 已连上：\s*(\d+)\s*\/\s*(.+?)(?:$|\n)/g, last = null;
+    while ((m = reOn.exec(joined))) last = m;
+    var failIdx = joined.lastIndexOf('OneBot 连不上');
+    var okIdx = joined.lastIndexOf('NapCat 已连上');
+    if (last && okIdx > failIdx) { online = true; uin = last[1]; nick = String(last[2]).trim(); }
+    var mPort = /OneBot 上报口已监听 127\.0\.0\.1:(\d+)/g, lastPort = null;
+    while ((m = mPort.exec(joined))) lastPort = m[1];
+    var mReady = /就绪（enabled=(true|false)，port=(\d+)，登录=([^）]*)）/g, lastReady = null;
+    while ((m = mReady.exec(joined))) lastReady = m;
+    return { online: online, uin: uin, nick: nick, listening: !!lastPort, port: lastPort || '', ready: lastReady ? { enabled: lastReady[1] === 'true', port: lastReady[2], login: lastReady[3] } : null };
+  }
+
+  async function load() {
+    var lst = null;
+    try { lst = await P.list(); } catch (e) {}
+    var p = ((lst && lst.plugins) || []).filter(function (x) { return x.id === 'qq-bridge'; })[0];
+    S.plug = p || null;
+    var stEl = $('st');
+    if (!p) { stEl.textContent = '插件未安装'; stEl.className = 'pill err'; $('v-plug').textContent = '未找到 qq-bridge 插件（%APPDATA%\\大肥鱼桌宠\\plugins）'; }
+    else {
+      var running = p.status === 'started' || p.status === 'running';
+      stEl.textContent = (p.enabled ? (running ? '运行中' : (p.statusText || p.status || '已停用')) : '已停用');
+      stEl.className = 'pill ' + (p.enabled && running ? 'ok' : (p.error ? 'err' : 'off'));
+      $('v-plug').textContent = (p.name || p.id) + ' v' + (p.version || '') + ' · ' + (p.statusText || p.status || '') + (p.error ? ' · ' + p.error : '');
+    }
+    try { var rc = await P.getConfig('qq-bridge'); S.cfg = (rc && rc.config) || {}; } catch (e) { S.cfg = S.cfg || {}; }
+    if (!S.dirty) fillForm(S.cfg);
+    var qq = await loadLogs();
+    var d = deriveStatus(qq);
+    $('v-port').textContent = (S.cfg.port || '—') + (d.listening ? ' · 监听中' : ' · 未监听');
+    $('v-ob').textContent = (S.cfg.onebotUrl || '—') + (d.online ? ' · 已连' : ' · 未连上');
+    $('v-qq').textContent = d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）');
+    var u = list(S.cfg.allowUsers), g = list(S.cfg.allowGroups);
+    $('v-allow').textContent = '私聊 ' + (u.length ? u.join(', ') : '（空）') + ' · 群 ' + (g.length ? g.join(', ') : '（空）') + (S.cfg.groupRequireAt === false ? '' : ' · 群要 @');
+  }
+
+  function fillForm(c) {
+    c = c || {};
+    $('f-enabled').checked = c.enabled !== false && !!c.enabled;
+    $('f-port').value = c.port == null ? 8081 : c.port;
+    $('f-onebot').value = c.onebotUrl || 'http://127.0.0.1:3000';
+    $('f-webui').value = c.napcatWebui || 'http://127.0.0.1:6099/webui';
+    $('f-users').value = list(c.allowUsers).join(', ');
+    $('f-groups').value = list(c.allowGroups).join(', ');
+    $('f-at').checked = c.groupRequireAt !== false;
+  }
+
+  async function findMenu(part) {
+    try {
+      var m = await C.menu(); var hit = null;
+      (function walk(ns) { (ns || []).forEach(function (it) { if (!it || hit) return; if (it.submenu) return walk(it.submenu); if (it.label && it.label.indexOf(part) >= 0 && it.id) hit = it; }); })((m && m.tree) || []);
+      return hit;
+    } catch (e) { return null; }
+  }
+  async function menuAct(part) {
+    var it = await findMenu(part);
+    if (!it) { toast('找不到菜单项：' + part); return; }
+    try { var r = await C.menuClick(it.id); toast(r && r.ok !== false ? ('已执行：' + it.label) : ('失败：' + ((r && r.error) || ''))); } catch (e) { toast(String(e.message)); }
+    setTimeout(function () { load(); }, 700);
+  }
+
+  document.addEventListener('click', async function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
+    if (!b) return;
+    var a = b.getAttribute('data-act');
+    try {
+      if (a === 'refresh' || a === 'reload') { S.dirty = false; await load(); if (a === 'reload') toast('已重新读取配置'); return; }
+      if (a === 'menu') { b.disabled = true; await menuAct(b.getAttribute('data-label')); b.disabled = false; return; }
+      if (a === 'save') {
+        var patch = {
+          enabled: !!$('f-enabled').checked,
+          port: Number($('f-port').value) || 8081,
+          onebotUrl: ($('f-onebot').value || '').trim(),
+          napcatWebui: ($('f-webui').value || '').trim(),
+          allowUsers: list($('f-users').value),
+          allowGroups: list($('f-groups').value),
+          groupRequireAt: !!$('f-at').checked
+        };
+        var r = await P.setConfig('qq-bridge', patch);
+        S.cfg = (r && r.config) || patch; S.dirty = false;
+        toast('配置已保存，正在让插件重读…');
+        await menuAct('重读配置');
+        await load();
+        return;
+      }
+    } catch (e) { toast(String((e && e.message) || e)); }
+  });
+  document.addEventListener('input', function (ev) { if (ev.target && /^f-/.test(ev.target.id || '')) S.dirty = true; });
+
+  load();
+  setInterval(function () { if (!S.dirty) load(); else loadLogs(); }, 4000);
+})();
+</script>
+</body>
+</html>

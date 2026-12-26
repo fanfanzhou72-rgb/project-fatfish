@@ -507,6 +507,15 @@ export async function installPlugins(opts = {}) {
       ok: true, config: conf.set(String(id), patch || {}),
     })));
 
+    // 读插件日志尾部（QQ 面板等 UI 用）
+    ipcMain.handle("plugins:log-tail", wrap(async (_e, n) => {
+      const want = Math.max(1, Math.min(3000, Number(n) || 300));
+      let txt = "";
+      try { txt = fs.readFileSync(host.logFile, "utf8"); } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+      const lines = txt.slice(-400000).split(/\r?\n/);
+      return { ok: true, file: host.logFile, lines: lines.slice(-want) };
+    }));
+
     ipcMain.on("plugins:open-dir", () => { shell.openPath(userPluginsDir).catch(() => {}); });
     ipcMain.on("plugins:open-log", () => { shell.openPath(host.logFile).catch(() => {}); });
 

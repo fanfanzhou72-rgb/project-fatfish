@@ -318,6 +318,7 @@ export function buildMenuTemplate(ctx) {
       { label: "维护", enabled: false },
       { label: "重新加载模型", click: () => { try { ctx.reloadModel && ctx.reloadModel(); } catch (e) { ctx.log("重载失败", String(e)); } } },
       { label: "打开控制台…", click: () => { try { ctx.openConsole && ctx.openConsole(); } catch (e) { ctx.log("控制台失败", String(e)); } } },
+      { label: "QQ 接入面板…", click: () => { try { ctx.openQQPanel && ctx.openQQPanel(); } catch (e) { ctx.log("QQ 面板失败", String(e)); } } },
       { label: "聊天场景（大窗）", click: () => { try { ctx.openChatScene && ctx.openChatScene(); } catch (e) {} } },
       { label: "检查更新…", click: () => { try { ctx.checkUpdate && ctx.checkUpdate(); } catch (e) {} } },
       { label: "打开配置目录", click: () => { try { shell.openPath(path.dirname(ctx.getCfgPath())); } catch (e) { ctx.log("打开目录失败", String(e)); } } },
