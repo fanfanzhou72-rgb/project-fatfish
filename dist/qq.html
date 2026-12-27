@@ -195,7 +195,11 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     $('v-queue').textContent = rs
       ? (rs.queue + ' 条排队 · ' + (rs.busy ? '处理中' : '空闲') + ' · 收 ' + (rs.recvCount || 0) + ' / 发 ' + (rs.sentCount || 0) + ' · 最近收 ' + hms(rs.lastRecv) + ' · 最近发 ' + hms(rs.lastSent))
       : '—';
-    $('v-last').textContent = (rs && rs.lastText) ? String(rs.lastText) : '—';
+    if (rs && Array.isArray(rs.recent) && rs.recent.length) {
+      $('v-last').textContent = rs.recent.map(function (r) { return (hms(r.t) + ' ' + r.from + '：' + r.text); }).join('  ｜  ');
+    } else {
+      $('v-last').textContent = (rs && rs.lastText) ? String(rs.lastText) : '—';
+    }
   }
 
   function fillForm(c) {

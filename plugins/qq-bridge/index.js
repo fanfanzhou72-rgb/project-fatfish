@@ -32,6 +32,10 @@ const QUEUE_MAX = 5;        // 排队上限，超了丢最旧
 const ASK_TIMEOUT_MS = 30000;  // 等 DSH 回复的超时
 const SEG_DELAY_MS = 600;      // 分段发之间的间隔
 const SEG_MAX = 6;             // 一条回复最多拆几段
+const RATE_WINDOW_MS = 60000;   // 限流窗口
+const RATE_MAX = 8;            // 同一个私聊/群 60 秒内最多处理几条（防刷屏）
+const REPLY_MAX_CHARS = 1500;  // 一条回复最多发多少字（超了截断）
+const RECENT_MAX = 5;          // 面板里「最近收到的消息」留几条
 
 let api = null;
 let cfg = Object.assign({}, DEFAULTS);
@@ -64,10 +68,14 @@ function writeStatus() {
       queue: queue.length, busy: !!busy, waiting: !!waiter,
       lastRecv: lastRecv, lastSent: lastSent, lastText: lastText,
       recvCount: recvCount, sentCount: sentCount,
+      recent: recent,
     }), "utf8");
   } catch (e) {}
 }
 
+const rateMap = new Map();   // key → 最近处理时间数组（限流）
+const rateWarnAt = new Map();
+const recent = [];           // 最近收到的几条（面板显示）
 const seenIds = new Map();   // message_id → 时间（去重：OneBot 重连/重复推送不重复回）
 const queue = [];
 let busy = false;
@@ -160,7 +168,16 @@ function splitReply(t) {
   const lines = String(t || "").replace(/\r/g, "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
   const out = [];
   for (const l of lines) for (const part of cutLong(l)) out.push(part);
-  return out.slice(0, SEG_MAX);
+  // 总字数上限（超了截断）
+  const capped = [];
+  let total = 0;
+  for (const s of out) {
+    if (total >= REPLY_MAX_CHARS) break;
+    const room = REPLY_MAX_CHARS - total;
+    capped.push(s.length > room ? s.slice(0, room) : s);
+    total += Math.min(s.length, room);
+  }
+  return capped.slice(0, SEG_MAX);
 }
 
 async function sendQQ(kind, id, text, opts) {
@@ -272,8 +289,19 @@ async function onOneBot(ev) {
   }
   if (!pm.text) return;
 
+  // 限流：同一个私聊/群 60 秒内最多 RATE_MAX 条
+  const rk = kind + ":" + (kind === "group" ? gid : uid);
+  const nowMs = Date.now();
+  const hits = (rateMap.get(rk) || []).filter(function (t) { return nowMs - t < RATE_WINDOW_MS; });
+  if (hits.length >= RATE_MAX) {
+    if (!(rateWarnAt.get(rk) && nowMs - rateWarnAt.get(rk) < RATE_WINDOW_MS)) { rateWarnAt.set(rk, nowMs); warn("限流：" + rk + " 60 秒内超过 " + RATE_MAX + " 条，先不回"); }
+    return;
+  }
+  hits.push(nowMs); rateMap.set(rk, hits);
   lastRecv = Date.now();
   recvCount++; lastText = pm.text.slice(0, 80);
+  recent.unshift({ t: nowMs, from: kind === "group" ? ("群 " + gid) : ("私聊 " + uid), text: pm.text.slice(0, 80) });
+  if (recent.length > RECENT_MAX) recent.length = RECENT_MAX;
   log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + "：" + pm.text.slice(0, 40));
   writeStatus();
   enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text, uid: uid });
