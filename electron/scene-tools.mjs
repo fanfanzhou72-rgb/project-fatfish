@@ -90,6 +90,7 @@ export async function describeImage(buf) {
   if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) throw new Error("动图跳过");
   const dim = imgSize(buf);
   if (dim && (dim.w > 2400 || dim.h > 2400)) throw new Error("分辨率过大（" + dim.w + "x" + dim.h + "）");
+  if (dim && (dim.w < 12 || dim.h < 12)) throw new Error("图太小（" + dim.w + "x" + dim.h + "）");   // 视觉接口要求宽高 >10
   const key = qwenKey();
   if (!key) throw new Error("没有 qwencloud.key");
   const body = {
