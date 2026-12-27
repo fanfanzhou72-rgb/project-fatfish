@@ -51,6 +51,7 @@ let notLoggedWarnAt = 0;
 let recvCount = 0;
 let sentCount = 0;
 let lastText = "";
+let lastTest = null;   // 最近一次「发测试消息」的结果 {ok, who, t}
 const STATUS_PATH = (process.env.APPDATA || (require("node:os").homedir() + "\\AppData\\Roaming")) + "\\大肥鱼桌宠\\qq-bridge-status.json";
 
 // 把实时状态写成一个 JSON 文件（QQ 面板读它；读不到时面板退回读日志）
@@ -69,6 +70,7 @@ function writeStatus() {
       lastRecv: lastRecv, lastSent: lastSent, lastText: lastText,
       recvCount: recvCount, sentCount: sentCount,
       recent: recent,
+      lastTest: lastTest,
     }), "utf8");
   } catch (e) {}
 }
@@ -113,6 +115,15 @@ async function refreshLogin() {
     lastErr = String(e && e.message ? e.message : e);
   }
   return false;
+}
+
+// 登录轮询：在线 30s 一次；掉线时 10s 一次（连上更快）
+function armLoginPoll() {
+  if (timer) { try { clearTimeout(timer); } catch (e) {} timer = null; }
+  const d = onebotOk ? 30000 : 10000;
+  timer = setTimeout(function () {
+    void refreshLogin().then(function () { if (!onebotOk) noteOffline(); writeStatus(); armLoginPoll(); });
+  }, d);
 }
 
 function noteOffline() {
@@ -465,6 +476,8 @@ async function handleMenu(id) {
     if (!who) { try { await api.notify({ title: "QQ 接入", body: "私聊白名单是空的，没地方发测试消息" }); } catch (e) {} return; }
     const ok = await oneSend("private", who, "【QQ 接入】测试消息：这条能收到，说明发送链路通。");
     lastSent = Date.now();
+    lastTest = { ok: !!ok, who: who, t: Date.now() };
+    writeStatus();
     try { await api.notify({ title: "QQ 接入", body: ok ? "测试消息已发到 " + who : "测试消息发送失败（看日志）" }); } catch (e) {}
     return;
   }
@@ -506,7 +519,7 @@ module.exports = {
     await refreshLogin();
     if (!onebotOk) noteOffline();
     if (cfg.enabled) startServer();
-    timer = setInterval(function () { void refreshLogin().then(function () { if (!onebotOk) noteOffline(); writeStatus(); }); }, 30000);
+    armLoginPoll();
     log("就绪（enabled=" + cfg.enabled + "，port=" + cfg.port + "，登录=" + (selfQQ || "?") + "）");
     writeStatus();
   },

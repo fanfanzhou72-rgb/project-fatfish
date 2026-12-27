@@ -197,7 +197,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     var u = list(S.cfg.allowUsers), g = list(S.cfg.allowGroups);
     $('v-allow').textContent = '私聊 ' + (u.length ? u.join(', ') : '（空）') + ' · 群 ' + (g.length ? g.join(', ') : '（空）') + (S.cfg.groupRequireAt === false ? '' : ' · 群要 @');
     $('v-queue').textContent = rs
-      ? (rs.queue + ' 条排队 · ' + (rs.busy ? '处理中' : '空闲') + ' · 收 ' + (rs.recvCount || 0) + ' / 发 ' + (rs.sentCount || 0) + ' · 最近收 ' + hms(rs.lastRecv) + ' · 最近发 ' + hms(rs.lastSent))
+      ? (rs.queue + ' 条排队 · ' + (rs.busy ? '处理中' : '空闲') + ' · 收 ' + (rs.recvCount || 0) + ' / 发 ' + (rs.sentCount || 0) + ' · 最近收 ' + hms(rs.lastRecv) + ' · 最近发 ' + hms(rs.lastSent) + (rs.lastTest ? (' · 测试 ' + hms(rs.lastTest.t) + ' ' + (rs.lastTest.ok ? '成功' : '失败') + ' → ' + rs.lastTest.who) : ''))
       : '—';
     if (rs && Array.isArray(rs.recent) && rs.recent.length) {
       $('v-last').textContent = rs.recent.map(function (r) { return (hms(r.t) + ' ' + r.from + '：' + r.text); }).join('  ｜  ');
