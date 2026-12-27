@@ -519,6 +519,13 @@ export async function installPlugins(opts = {}) {
       return { ok: true, file: host.logFile, lines: lines.slice(-want) };
     }));
 
+    // QQ 接入的实时状态（插件写的 qq-bridge-status.json）
+    ipcMain.handle("qq:status", wrap(async () => {
+      const p = path.join(app.getPath("userData"), "qq-bridge-status.json");
+      try { const j = JSON.parse(fs.readFileSync(p, "utf8")); return { ok: true, status: j, file: p }; }
+      catch (e) { return { ok: false, error: String(e && e.message ? e.message : e), file: p }; }
+    }));
+
     ipcMain.on("plugins:open-dir", () => { shell.openPath(userPluginsDir).catch(() => {}); });
     ipcMain.on("plugins:open-log", () => { shell.openPath(host.logFile).catch(() => {}); });
 

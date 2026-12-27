@@ -123,6 +123,7 @@ contextBridge.exposeInMainWorld("petPlugins", {
   getConfig: (id) => ipcRenderer.invoke("plugins:config-get", id),
   setConfig: (id, patch) => ipcRenderer.invoke("plugins:config-set", id, patch),
     logTail: (n) => ipcRenderer.invoke("plugins:log-tail", n),
+    qqStatus: () => ipcRenderer.invoke("qq:status"),
   menuPreview: () => ipcRenderer.invoke("plugins:menu-preview"),
   openDir: () => ipcRenderer.send("plugins:open-dir"),
   openLog: () => ipcRenderer.send("plugins:open-log"),

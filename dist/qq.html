@@ -85,6 +85,8 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
         <div class="kv"><span class="k">OneBot</span><span class="v" id="v-ob">—</span></div>
         <div class="kv"><span class="k">登录 QQ</span><span class="v" id="v-qq">—</span></div>
         <div class="kv"><span class="k">白名单</span><span class="v" id="v-allow">—</span></div>
+        <div class="kv"><span class="k">队列</span><span class="v" id="v-queue">—</span></div>
+        <div class="kv"><span class="k">最近一条</span><span class="v" id="v-last">—</span></div>
       </div>
       <div class="box">
         <div class="bt">快捷操作</div>
@@ -180,11 +182,20 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     if (!S.dirty) fillForm(S.cfg);
     var qq = await loadLogs();
     var d = deriveStatus(qq);
-    $('v-port').textContent = (S.cfg.port || '—') + (d.listening ? ' · 监听中' : ' · 未监听');
-    $('v-ob').textContent = (S.cfg.onebotUrl || '—') + (d.online ? ' · 已连' : ' · 未连上');
-    $('v-qq').textContent = d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）');
+    var qs = null; try { qs = await P.qqStatus(); } catch (e) {}
+    var rs = (qs && qs.ok && qs.status) ? qs.status : null;   // 实时状态（插件写的 json）；没有就退回日志解析
+    function hms(t) { if (!t) return '—'; var d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return ('0' + n).slice(-2); }).join(':'); }
+    $('v-port').textContent = (rs ? (rs.port || S.cfg.port) + (rs.listening ? ' · 监听中' : ' · 未监听') : (S.cfg.port || '—') + (d.listening ? ' · 监听中' : ' · 未监听'));
+    $('v-ob').textContent = rs
+      ? ((S.cfg.onebotUrl || rs.onebotUrl || '—') + (rs.onebotOk ? ' · 已连' : ' · 未连上' + (rs.lastErr ? '（' + String(rs.lastErr).slice(0, 40) + '）' : '')))
+      : ((S.cfg.onebotUrl || '—') + (d.online ? ' · 已连' : ' · 未连上'));
+    $('v-qq').textContent = (rs && rs.selfQQ) ? (rs.selfQQ + (rs.selfNick ? ' / ' + rs.selfNick : '')) : (d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）'));
     var u = list(S.cfg.allowUsers), g = list(S.cfg.allowGroups);
     $('v-allow').textContent = '私聊 ' + (u.length ? u.join(', ') : '（空）') + ' · 群 ' + (g.length ? g.join(', ') : '（空）') + (S.cfg.groupRequireAt === false ? '' : ' · 群要 @');
+    $('v-queue').textContent = rs
+      ? (rs.queue + ' 条排队 · ' + (rs.busy ? '处理中' : '空闲') + ' · 收 ' + (rs.recvCount || 0) + ' / 发 ' + (rs.sentCount || 0) + ' · 最近收 ' + hms(rs.lastRecv) + ' · 最近发 ' + hms(rs.lastSent))
+      : '—';
+    $('v-last').textContent = (rs && rs.lastText) ? String(rs.lastText) : '—';
   }
 
   function fillForm(c) {

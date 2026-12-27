@@ -44,6 +44,29 @@ let lastErr = "";
 let lastRecv = 0;
 let lastSent = 0;
 let notLoggedWarnAt = 0;
+let recvCount = 0;
+let sentCount = 0;
+let lastText = "";
+const STATUS_PATH = (process.env.APPDATA || (require("node:os").homedir() + "\\AppData\\Roaming")) + "\\大肥鱼桌宠\\qq-bridge-status.json";
+
+// 把实时状态写成一个 JSON 文件（QQ 面板读它；读不到时面板退回读日志）
+function writeStatus() {
+  try {
+    require("node:fs").writeFileSync(STATUS_PATH, JSON.stringify({
+      ts: Date.now(),
+      enabled: !!cfg.enabled,
+      listening: !!server,
+      port: Number(cfg.port) || 8081,
+      onebotUrl: baseUrl(),
+      onebotOk: !!onebotOk,
+      lastErr: String(lastErr || ""),
+      selfQQ: selfQQ, selfNick: selfNick,
+      queue: queue.length, busy: !!busy, waiting: !!waiter,
+      lastRecv: lastRecv, lastSent: lastSent, lastText: lastText,
+      recvCount: recvCount, sentCount: sentCount,
+    }), "utf8");
+  } catch (e) {}
+}
 
 const seenIds = new Map();   // message_id → 时间（去重：OneBot 重连/重复推送不重复回）
 const queue = [];
@@ -73,6 +96,7 @@ async function refreshLogin() {
       selfNick = String(j.data.nickname || "");
       lastErr = "";
       if (!was) log("NapCat 已连上：" + selfQQ + " / " + selfNick);
+      writeStatus();
       return true;
     }
     onebotOk = false; lastErr = "get_login_info 返回异常";
@@ -148,7 +172,9 @@ async function sendQQ(kind, id, text, opts) {
     if (i < segs.length - 1) await sleep(SEG_DELAY_MS + Math.floor(Math.random() * 400));
   }
   lastSent = Date.now();
+  sentCount += segs.length;
   log("已发回 " + (kind === "group" ? "群 " + id : "私聊 " + id) + "（" + segs.length + " 段）");
+  writeStatus();
 }
 
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -179,6 +205,7 @@ function askDeskPet(text) {
 function enqueue(item) {
   if (queue.length >= QUEUE_MAX) { queue.shift(); warn("队列满（" + QUEUE_MAX + "），丢掉最旧一条"); }
   queue.push(item);
+  writeStatus();
   void pump();
 }
 
@@ -193,7 +220,7 @@ async function pump() {
         if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
       } catch (e) { warn("处理一条出错：" + String(e && e.message ? e.message : e)); }
     }
-  } finally { busy = false; }
+  } finally { busy = false; writeStatus(); }
 }
 
 // ---- OneBot 事件 ----
@@ -246,13 +273,16 @@ async function onOneBot(ev) {
   if (!pm.text) return;
 
   lastRecv = Date.now();
+  recvCount++; lastText = pm.text.slice(0, 80);
   log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + "：" + pm.text.slice(0, 40));
+  writeStatus();
   enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text, uid: uid });
 }
 
 // ---- HTTP 上报口 ----
 function stopServer() {
   if (server) { try { server.close(); } catch (e) {} server = null; }
+  writeStatus();
 }
 function startServer() {
   stopServer();
@@ -269,14 +299,15 @@ function startServer() {
       void onOneBot(ev).catch(function (e) { warn("处理事件出错：" + String(e && e.message ? e.message : e)); });
     });
   });
-  server.on("error", function (e) { warn("监听 127.0.0.1:" + port + " 失败：" + String(e && e.message ? e.message : e)); server = null; });
-  server.listen(port, "127.0.0.1", function () { log("OneBot 上报口已监听 127.0.0.1:" + port); });
+  server.on("error", function (e) { warn("监听 127.0.0.1:" + port + " 失败：" + String(e && e.message ? e.message : e)); server = null; writeStatus(); });
+  server.listen(port, "127.0.0.1", function () { log("OneBot 上报口已监听 127.0.0.1:" + port); writeStatus(); });
   if (!listOf(cfg.allowUsers).length && !listOf(cfg.allowGroups).length) warn("白名单是空的：私聊/群都不会回。去 plugin-config.json 的 qq-bridge 段填 allowUsers / allowGroups");
 }
 
 async function reloadConfig() {
   try { cfg = Object.assign({}, DEFAULTS, await api.config.get()); } catch (e) { warn("读配置失败：" + e.message); }
   if (cfg.enabled) startServer(); else stopServer();
+  writeStatus();
 }
 
 function configPath() {
@@ -337,6 +368,7 @@ async function handleMenu(id) {
     cfg.enabled = !cfg.enabled;
     try { await api.config.set({ enabled: cfg.enabled }); } catch (e) {}
     if (cfg.enabled) startServer(); else stopServer();
+    writeStatus();
     log("开关 → " + (cfg.enabled ? "开" : "关"));
     if (cfg.enabled && !listOf(cfg.allowUsers).length && !listOf(cfg.allowGroups).length) {
       try { await api.notify({ title: "QQ 接入", body: "已打开，但白名单还是空的：右键 插件 ▸ QQ 接入 ▸ 打开配置文件，填 allowUsers（你的 QQ 号）后点「重读配置」" }); } catch (e) {}
@@ -400,8 +432,9 @@ module.exports = {
     await refreshLogin();
     if (!onebotOk) noteOffline();
     if (cfg.enabled) startServer();
-    timer = setInterval(function () { void refreshLogin().then(function () { if (!onebotOk) noteOffline(); }); }, 30000);
+    timer = setInterval(function () { void refreshLogin().then(function () { if (!onebotOk) noteOffline(); writeStatus(); }); }, 30000);
     log("就绪（enabled=" + cfg.enabled + "，port=" + cfg.port + "，登录=" + (selfQQ || "?") + "）");
+    writeStatus();
   },
 
   async stop() {
