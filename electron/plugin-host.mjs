@@ -626,9 +626,11 @@ export function createPluginHost(options = {}) {
       }
       case "chat": {
         const text = String(args[0] == null ? "" : args[0]).trim().slice(0, 1000);
-        if (!text) throw fail("EARGS", "chat 需要非空文本");
+        const opt = args[1] && typeof args[1] === "object" ? args[1] : {};
+        const image = typeof opt.image === "string" ? opt.image.trim() : "";
+        if (!text && !image) throw fail("EARGS", "chat 需要非空文本或 image");
         if (!hooks.chat) throw fail("ENOHOOK", "宿主没有接上 chat 实现");
-        return await hooks.chat({ text });
+        return await hooks.chat({ text, image });
       }
       case "subscribe": {
         // 订阅事件：登记到插件记录上，主进程推事件时会按订阅分发
@@ -1164,7 +1166,7 @@ function workerMain() {
         /** 拖拽。opts: { fromX, fromY, toX, toY, button, steps, durationMs } */
         drag: async (opts) => { need("mouse", "mouse.drag"); return callHost("mouseControl", [Object.assign({ action: "drag" }, opts || {})]); },
       },
-      chat: async (text) => { need("chat", "chat"); return callHost("chat", [String(text == null ? "" : text)]); },
+      chat: async (text, opts) => { need("chat", "chat"); return callHost("chat", [String(text == null ? "" : text), opts && typeof opts === "object" ? opts : {}]); },
     };
   }
 

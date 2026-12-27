@@ -197,13 +197,13 @@ async function sendQQ(kind, id, text, opts) {
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 // ---- 等 DSH 的一句回复 ----
-function askDeskPet(text) {
+function askDeskPet(text, image) {
   return new Promise(function (resolve) {
     if (waiter) { try { clearTimeout(waiter.timer); } catch (e) {} try { waiter.resolve(""); } catch (e) {} waiter = null; }
     const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(ASK_TIMEOUT_MS / 1000) + "s）——api.chat 可能没接上"); resolve(""); }, ASK_TIMEOUT_MS);
     waiter = { resolve: resolve, timer: t, id: "" };
     try {
-      Promise.resolve(api.chat(text)).then(function (r) {
+      Promise.resolve(api.chat(text || "", image ? { image: image } : undefined)).then(function (r) {
         if (waiter && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
       }).catch(function (e) {
         warn("api.chat 失败：" + String(e && e.message ? e.message : e));
@@ -233,7 +233,9 @@ async function pump() {
     while (queue.length) {
       const item = queue.shift();
       try {
-        const reply = await askDeskPet(item.text);
+        let img = "";
+        if (item.image) { img = await downloadImage(item.image); if (!img) warn("图片没拿到 → 这条按纯文字处理"); }
+        const reply = await askDeskPet(item.text, img);
         if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
       } catch (e) { warn("处理一条出错：" + String(e && e.message ? e.message : e)); }
     }
@@ -244,19 +246,43 @@ async function pump() {
 function parseMessage(ev) {
   let text = "";
   let atSelf = false;
+  let image = "";
   const m = ev.message;
   if (typeof m === "string") {
     text = m.replace(/\[CQ:[^\]]+\]/g, "").trim();
     if (selfQQ && m.indexOf("[CQ:at,qq=" + selfQQ) >= 0) atSelf = true;
+    const mi = m.match(/\[CQ:image,[^\]]*url=([^,\]]+)/);
+    if (mi) image = mi[1];
   } else if (Array.isArray(m)) {
     for (const seg of m) {
       if (!seg) continue;
       if (seg.type === "text") text += (seg.data && seg.data.text) || "";
       else if (seg.type === "at" && selfQQ && String(seg.data && seg.data.qq) === selfQQ) atSelf = true;
+      else if (seg.type === "image" && !image) image = String((seg.data && (seg.data.url || seg.data.file)) || "");
     }
     text = text.trim();
   }
-  return { text: text, atSelf: atSelf };
+  return { text: text, atSelf: atSelf, image: image };
+}
+// 把 QQ 图片下载到临时目录（拿不到就把图片丢了，按纯文字处理）
+async function downloadImage(url) {
+  try {
+    const u = String(url || "").trim();
+    if (!/^https?:\/\//i.test(u)) return "";
+    const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { warn("图片下载失败 " + r.status); return ""; }
+    const ct = String((r.headers && r.headers.get("content-type")) || "");
+    let ext = ".jpg";
+    if (/png/i.test(ct)) ext = ".png"; else if (/webp/i.test(ct)) ext = ".webp"; else if (/gif/i.test(ct)) ext = ".gif";
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length || buf.length > 8 * 1024 * 1024) { warn("图片为空或太大：" + buf.length); return ""; }
+    const p = require("node:path"), fsm = require("node:fs"), osm = require("node:os");
+    const dir = p.join(osm.tmpdir(), "qq-bridge-inbox");
+    fsm.mkdirSync(dir, { recursive: true });
+    const fp = p.join(dir, "qq-" + Date.now() + ext);
+    fsm.writeFileSync(fp, buf);
+    return fp;
+  } catch (e) { warn("图片下载出错：" + String(e && e.message ? e.message : e)); return ""; }
 }
 
 async function onOneBot(ev) {
@@ -287,7 +313,7 @@ async function onOneBot(ev) {
     if (cfg.groupRequireAt && !pm.atSelf && !selfQQ) { try { await refreshLogin(); } catch (e) {} pm = parseMessage(ev); }
     if (cfg.groupRequireAt && !pm.atSelf) return;
   }
-  if (!pm.text) return;
+  if (!pm.text && !pm.image) return;
 
   // 限流：同一个私聊/群 60 秒内最多 RATE_MAX 条
   const rk = kind + ":" + (kind === "group" ? gid : uid);
@@ -299,12 +325,13 @@ async function onOneBot(ev) {
   }
   hits.push(nowMs); rateMap.set(rk, hits);
   lastRecv = Date.now();
-  recvCount++; lastText = pm.text.slice(0, 80);
-  recent.unshift({ t: nowMs, from: kind === "group" ? ("群 " + gid) : ("私聊 " + uid), text: pm.text.slice(0, 80) });
+  const shown = pm.text || (pm.image ? "[图片]" : "");
+  recvCount++; lastText = shown.slice(0, 80);
+  recent.unshift({ t: nowMs, from: kind === "group" ? ("群 " + gid) : ("私聊 " + uid), text: (pm.image && !pm.text ? "[图片]" : shown).slice(0, 80) });
   if (recent.length > RECENT_MAX) recent.length = RECENT_MAX;
-  log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + "：" + pm.text.slice(0, 40));
+  log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + "：" + (pm.text || (pm.image ? "[图片]" : "")).slice(0, 40));
   writeStatus();
-  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text, uid: uid });
+  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text, image: pm.image, uid: uid });
 }
 
 // ---- HTTP 上报口 ----
