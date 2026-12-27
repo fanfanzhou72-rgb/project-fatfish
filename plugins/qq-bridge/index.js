@@ -344,6 +344,8 @@ async function onOneBot(ev) {
     if (cfg.groupRequireAt && !pm.atSelf) return;
   }
   if (!pm.text && !pm.image) return;
+  const sender = (ev && ev.sender) || {};
+  const nick = String(sender.card || sender.nickname || "").trim().slice(0, 24);   // 群名片优先，其次昵称
 
   // 限流：同一个私聊/群 60 秒内最多 RATE_MAX 条
   const rk = kind + ":" + (kind === "group" ? gid : uid);
@@ -357,11 +359,13 @@ async function onOneBot(ev) {
   lastRecv = Date.now();
   const shown = pm.text || (pm.image ? "[图片]" : "");
   recvCount++; lastText = shown.slice(0, 80);
-  recent.unshift({ t: nowMs, from: kind === "group" ? ("群 " + gid) : ("私聊 " + uid), text: (pm.image && !pm.text ? "[图片]" : shown).slice(0, 80) });
+  recent.unshift({ t: nowMs, from: (kind === "group" ? ("群 " + gid) : ("私聊 " + uid)) + (nick ? " · " + nick : ""), text: (pm.image && !pm.text ? "[图片]" : shown).slice(0, 80) });
   if (recent.length > RECENT_MAX) recent.length = RECENT_MAX;
-  log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + "：" + (pm.text || (pm.image ? "[图片]" : "")).slice(0, 40));
+  log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + (nick ? "（" + nick + "）" : "") + "：" + (shown).slice(0, 40));
   writeStatus();
-  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text, image: pm.image, uid: uid });
+  // 群聊：把说话人昵称带进文本（DSH 才知道是谁在说）；私聊不必
+  const textForAi = (kind === "group" && nick && pm.text) ? (nick + "：" + pm.text) : pm.text;
+  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: textForAi, image: pm.image, uid: uid });
 }
 
 // ---- HTTP 上报口 ----
