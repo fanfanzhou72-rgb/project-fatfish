@@ -262,16 +262,22 @@ function parseMessage(ev) {
   let image = "";
   const m = ev.message;
   if (typeof m === "string") {
-    text = m.replace(/\[CQ:[^\]]+\]/g, "").trim();
     if (selfQQ && m.indexOf("[CQ:at,qq=" + selfQQ) >= 0) atSelf = true;
-    const mi = m.match(/\[CQ:image,[^\]]*url=([^,\]]+)/);
+    const mi = m.match(/\[CQ:image,[^\]]*url=([^,\]]+)/) || m.match(/\[CQ:mface,[^\]]*url=([^,\]]+)/);
     if (mi) image = mi[1];
+    text = m.replace(/\[CQ:face,[^\]]*\]/g, "[表情]").replace(/\[CQ:[^\]]+\]/g, "").trim();
   } else if (Array.isArray(m)) {
     for (const seg of m) {
       if (!seg) continue;
       if (seg.type === "text") text += (seg.data && seg.data.text) || "";
       else if (seg.type === "at" && selfQQ && String(seg.data && seg.data.qq) === selfQQ) atSelf = true;
       else if (seg.type === "image" && !image) image = String((seg.data && (seg.data.url || seg.data.file)) || "");
+      else if (seg.type === "face") text += "[表情]";                      // QQ 小黄脸 → 文本占位
+      else if (seg.type === "mface") {                                     // 表情包：有 url 当图片看，没有就用 summary
+        const u = String((seg.data && seg.data.url) || "");
+        if (u && !image) image = u; else text += String((seg.data && seg.data.summary) || "[表情包]");
+      }
+      else if (seg.type === "bface") text += "[大表情]";
     }
     text = text.trim();
   }
