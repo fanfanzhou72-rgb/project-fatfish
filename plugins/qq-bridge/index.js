@@ -45,6 +45,7 @@ let lastRecv = 0;
 let lastSent = 0;
 let notLoggedWarnAt = 0;
 
+const seenIds = new Map();   // message_id → 时间（去重：OneBot 重连/重复推送不重复回）
 const queue = [];
 let busy = false;
 let waiter = null;   // { resolve, timer }
@@ -90,11 +91,14 @@ function noteOffline() {
 }
 
 // ---- 发回 QQ（分段 + 失败重试一次） ----
-async function oneSend(kind, id, text) {
+async function oneSend(kind, id, text, atQQ) {
   const url = baseUrl() + (kind === "group" ? "/send_group_msg" : "/send_private_msg");
+  const msg = [];
+  if (kind === "group" && atQQ) msg.push({ type: "at", data: { qq: String(atQQ) } });
+  msg.push({ type: "text", data: { text: String(text) } });
   const body = kind === "group"
-    ? { group_id: Number(id), message: [{ type: "text", data: { text: String(text) } }] }
-    : { user_id: Number(id), message: [{ type: "text", data: { text: String(text) } }] };
+    ? { group_id: Number(id), message: msg }
+    : { user_id: Number(id), message: msg };
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const r = await fetch(url, {
@@ -112,20 +116,34 @@ async function oneSend(kind, id, text) {
   return false;
 }
 
+// 一句话太长：优先在句末标点处断开（300 字上限），断不到就硬切
+function cutLong(s) {
+  if (s.length <= 300) return [s];
+  const out = [];
+  let rest = s;
+  while (rest.length > 300) {
+    const head = rest.slice(0, 300);
+    let cut = Math.max(head.lastIndexOf("。"), head.lastIndexOf("！"), head.lastIndexOf("？"), head.lastIndexOf("；"), head.lastIndexOf("…"));
+    if (cut < 120) { const c2 = head.lastIndexOf("，"); if (c2 >= 120) cut = c2; }
+    if (cut < 80) cut = 300; else cut += 1;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
 function splitReply(t) {
   const lines = String(t || "").replace(/\r/g, "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
   const out = [];
-  for (const l of lines) {
-    if (l.length <= 300) out.push(l);
-    else for (let i = 0; i < l.length; i += 300) out.push(l.slice(i, i + 300));
-  }
+  for (const l of lines) for (const part of cutLong(l)) out.push(part);
   return out.slice(0, SEG_MAX);
 }
 
-async function sendQQ(kind, id, text) {
+async function sendQQ(kind, id, text, opts) {
   const segs = splitReply(text);
   for (let i = 0; i < segs.length; i++) {
-    const ok = await oneSend(kind, id, segs[i]);
+    const atQQ = (kind === "group" && i === 0 && opts && opts.uid) ? opts.uid : "";
+    const ok = await oneSend(kind, id, segs[i], atQQ);
     if (!ok) break;
     if (i < segs.length - 1) await sleep(SEG_DELAY_MS + Math.floor(Math.random() * 400));
   }
@@ -172,7 +190,7 @@ async function pump() {
       const item = queue.shift();
       try {
         const reply = await askDeskPet(item.text);
-        if (reply) await sendQQ(item.kind, item.id, reply);
+        if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
       } catch (e) { warn("处理一条出错：" + String(e && e.message ? e.message : e)); }
     }
   } finally { busy = false; }
@@ -201,8 +219,17 @@ async function onOneBot(ev) {
   if (!ev || ev.post_type !== "message") return;
   const kind = ev.message_type === "group" ? "group" : (ev.message_type === "private" ? "private" : "");
   if (!kind) return;
+  if (!selfQQ && ev.self_id) selfQQ = String(ev.self_id);   // 事件自带 self_id → 重启头几秒也能认 @ / 判自身
   const uid = String(ev.user_id || "");
   if (selfQQ && uid === selfQQ) return;            // 自己发的不回（防回环）
+  // 同一个 message_id 只处理一次（OneBot 重连/重复上报常见）
+  if (ev.message_id != null) {
+    const key = String(ev.message_id);
+    const nowT = Date.now();
+    if (seenIds.has(key)) return;
+    seenIds.set(key, nowT);
+    if (seenIds.size > 300) { for (const kv of seenIds) { if (seenIds.size <= 200) break; if (nowT - kv[1] > 600000) seenIds.delete(kv[0]); } }
+  }
   const gid = kind === "group" ? String(ev.group_id || "") : "";
   let pm = parseMessage(ev);
 
@@ -220,7 +247,7 @@ async function onOneBot(ev) {
 
   lastRecv = Date.now();
   log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + "：" + pm.text.slice(0, 40));
-  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text });
+  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: pm.text, uid: uid });
 }
 
 // ---- HTTP 上报口 ----
