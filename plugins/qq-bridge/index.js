@@ -140,9 +140,11 @@ function askDeskPet(text) {
   return new Promise(function (resolve) {
     if (waiter) { try { clearTimeout(waiter.timer); } catch (e) {} try { waiter.resolve(""); } catch (e) {} waiter = null; }
     const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(ASK_TIMEOUT_MS / 1000) + "s）——api.chat 可能没接上"); resolve(""); }, ASK_TIMEOUT_MS);
-    waiter = { resolve: resolve, timer: t };
+    waiter = { resolve: resolve, timer: t, id: "" };
     try {
-      Promise.resolve(api.chat(text)).catch(function (e) {
+      Promise.resolve(api.chat(text)).then(function (r) {
+        if (waiter && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
+      }).catch(function (e) {
         warn("api.chat 失败：" + String(e && e.message ? e.message : e));
         if (waiter) { clearTimeout(waiter.timer); waiter = null; }
         resolve("");
@@ -202,7 +204,7 @@ async function onOneBot(ev) {
   const uid = String(ev.user_id || "");
   if (selfQQ && uid === selfQQ) return;            // 自己发的不回（防回环）
   const gid = kind === "group" ? String(ev.group_id || "") : "";
-  const pm = parseMessage(ev);
+  let pm = parseMessage(ev);
 
   if (kind === "private") {
     const allow = listOf(cfg.allowUsers);
@@ -211,6 +213,7 @@ async function onOneBot(ev) {
   } else {
     const allowG = listOf(cfg.allowGroups);
     if (!allowG.length || allowG.indexOf(gid) < 0) return;
+    if (cfg.groupRequireAt && !pm.atSelf && !selfQQ) { try { await refreshLogin(); } catch (e) {} pm = parseMessage(ev); }
     if (cfg.groupRequireAt && !pm.atSelf) return;
   }
   if (!pm.text) return;
@@ -341,12 +344,17 @@ module.exports = {
     api.onEvent(["chat", "menu"], function (kind, payload) {
       if (kind === "chat" && waiter) {
         const p = payload || {};
-        if (p.aborted) return;
-        if (p.id && String(p.id).indexOf("qq-") !== 0) return;   // 只认插件这条路发的（别的聊天完成不算）
+        // 优先按 id 精确匹配（api.chat 会回一个 id，renderer 用同一个 id 发对话）
+        if (waiter.id) {
+          if (String(p.id || "") !== waiter.id) return;
+        } else if (p.id && String(p.id).indexOf("qq-") !== 0) {
+          return;   // 旧 renderer（没有回传 id）→ 退回前缀过滤
+        }
         const txt = String(p.text || "").trim();
-        if (!txt) return;
         const w = waiter; waiter = null;
         try { clearTimeout(w.timer); } catch (e) {}
+        if (p.aborted) { warn("DSH 被打断" + (txt ? "（把已说的半句发回）" : "（没说完，跳过）")); w.resolve(txt); return; }
+        if (!txt) return;
         w.resolve(txt);
         return;
       }
