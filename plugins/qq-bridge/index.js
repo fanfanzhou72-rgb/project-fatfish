@@ -29,7 +29,7 @@ const DEFAULTS = {
 };
 
 const QUEUE_MAX = 5;        // 排队上限，超了丢最旧
-const ASK_TIMEOUT_MS = 30000;  // 等 DSH 回复的超时
+const ASK_TIMEOUT_MS = Number(process.env.QQ_BRIDGE_ASK_TIMEOUT_MS) || 30000;  // 等 DSH 回复的超时（环境变量可覆盖：测试用）
 const SEG_DELAY_MS = 600;      // 分段发之间的间隔
 const SEG_MAX = 6;             // 一条回复最多拆几段
 const RATE_WINDOW_MS = 60000;   // 限流窗口
@@ -164,6 +164,17 @@ function cutLong(s) {
   if (rest) out.push(rest);
   return out;
 }
+// 把 markdown 痕迹抹掉（QQ 是纯文本：**粗体** / `代码` / # 标题 / - 列表 / [a](url)）
+function plainify(s) {
+  return String(s || "")
+    .replace(/```[a-zA-Z0-9_-]*\n?([\s\S]*?)```/g, function (m, code) { return String(code || "").trim(); })
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^\s*[-*]\s+/gm, "· ")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, "$1 $2");
+}
 function splitReply(t) {
   const lines = String(t || "").replace(/\r/g, "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean);
   const out = [];
@@ -181,7 +192,7 @@ function splitReply(t) {
 }
 
 async function sendQQ(kind, id, text, opts) {
-  const segs = splitReply(text);
+  const segs = splitReply(plainify(text));
   for (let i = 0; i < segs.length; i++) {
     const atQQ = (kind === "group" && i === 0 && opts && opts.uid) ? opts.uid : "";
     const ok = await oneSend(kind, id, segs[i], atQQ);
@@ -200,8 +211,8 @@ function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 function askDeskPet(text, image) {
   return new Promise(function (resolve) {
     if (waiter) { try { clearTimeout(waiter.timer); } catch (e) {} try { waiter.resolve(""); } catch (e) {} waiter = null; }
-    const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(ASK_TIMEOUT_MS / 1000) + "s）——api.chat 可能没接上"); resolve(""); }, ASK_TIMEOUT_MS);
-    waiter = { resolve: resolve, timer: t, id: "" };
+    const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(ASK_TIMEOUT_MS / 1000) + "s）——api.chat 可能没接上"); resolve({ text: "", timeout: true }); }, ASK_TIMEOUT_MS);
+    waiter = { resolve: function (s) { resolve({ text: s || "", timeout: false }); }, timer: t, id: "" };
     try {
       Promise.resolve(api.chat(text || "", image ? { image: image } : undefined)).then(function (r) {
         if (waiter && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
@@ -235,8 +246,10 @@ async function pump() {
       try {
         let img = "";
         if (item.image) { img = await downloadImage(item.image); if (!img) warn("图片没拿到 → 这条按纯文字处理"); }
-        const reply = await askDeskPet(item.text, img);
+        const r = await askDeskPet(item.text, img);
+        const reply = (r && r.text) || "";
         if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
+        else if (r && r.timeout) await sendQQ(item.kind, item.id, "（想太久了…我先缓会儿，等会儿再喊我）", { uid: item.uid });
       } catch (e) { warn("处理一条出错：" + String(e && e.message ? e.message : e)); }
     }
   } finally { busy = false; writeStatus(); }

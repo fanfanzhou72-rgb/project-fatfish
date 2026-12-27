@@ -131,7 +131,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
 (function () {
   'use strict';
   var P = window.petPlugins, C = window.petConsole;
-  var S = { cfg: null, dirty: false, logs: [], plug: null };
+  var S = { cfg: null, dirty: false, logs: [], plug: null, wasOnline: null };
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var tm = 0;
@@ -184,6 +184,10 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     var d = deriveStatus(qq);
     var qs = null; try { qs = await P.qqStatus(); } catch (e) {}
     var rs = (qs && qs.ok && qs.status) ? qs.status : null;   // 实时状态（插件写的 json）；没有就退回日志解析
+    if (rs) {
+      if (S.wasOnline === true && rs.onebotOk === false) toast('NapCat 掉线了 —— ' + (rs.lastErr || '连不上'));
+      S.wasOnline = !!rs.onebotOk;
+    }
     function hms(t) { if (!t) return '—'; var d = new Date(t); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (n) { return ('0' + n).slice(-2); }).join(':'); }
     $('v-port').textContent = (rs ? (rs.port || S.cfg.port) + (rs.listening ? ' · 监听中' : ' · 未监听') : (S.cfg.port || '—') + (d.listening ? ' · 监听中' : ' · 未监听'));
     $('v-ob').textContent = rs
