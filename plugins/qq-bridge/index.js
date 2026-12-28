@@ -219,13 +219,16 @@ async function sendQQ(kind, id, text, opts) {
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 // ---- 等 DSH 的一句回复 ----
-function askDeskPet(text, image) {
+function askDeskPet(text, imgPaths) {
   return new Promise(function (resolve) {
     if (waiter) { try { clearTimeout(waiter.timer); } catch (e) {} try { waiter.resolve(""); } catch (e) {} waiter = null; }
-    const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(ASK_TIMEOUT_MS / 1000) + "s）——api.chat 可能没接上"); resolve({ text: "", timeout: true }); }, ASK_TIMEOUT_MS);
+    // 带图片的消息要等 describeImage（云端视觉，每张可能十几秒）→ 超时放宽到 60s
+    const waitMs = (imgPaths && imgPaths.length) ? Math.max(ASK_TIMEOUT_MS, 60000) : ASK_TIMEOUT_MS;
+    const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(waitMs / 1000) + "s）——api.chat 可能没接上"); resolve({ text: "", timeout: true }); }, waitMs);
     waiter = { resolve: function (s) { resolve({ text: s || "", timeout: false }); }, timer: t, id: "" };
     try {
-      Promise.resolve(api.chat(text || "", image ? { image: image } : undefined)).then(function (r) {
+      const opt = (imgPaths && imgPaths.length) ? (imgPaths.length === 1 ? { image: imgPaths[0] } : { images: imgPaths }) : undefined;
+      Promise.resolve(api.chat(text || "", opt)).then(function (r) {
         if (waiter && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
       }).catch(function (e) {
         warn("api.chat 失败：" + String(e && e.message ? e.message : e));
@@ -255,9 +258,10 @@ async function pump() {
     while (queue.length) {
       const item = queue.shift();
       try {
-        let img = "";
-        if (item.image) { img = await downloadImage(item.image); if (!img) warn("图片没拿到 → 这条按纯文字处理"); }
-        const r = await askDeskPet(item.text, img);
+        const paths = [];
+        for (const u of (item.images || [])) { const p = await downloadImage(u); if (p) paths.push(p); }
+        if ((item.images || []).length && !paths.length) warn("图片没拿到 → 这条按纯文字处理");
+        const r = await askDeskPet(item.text, paths);
         const reply = (r && r.text) || "";
         if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
         else if (r && r.timeout) await sendQQ(item.kind, item.id, "（想太久了…我先缓会儿，等会儿再喊我）", { uid: item.uid });
@@ -270,29 +274,29 @@ async function pump() {
 function parseMessage(ev) {
   let text = "";
   let atSelf = false;
-  let image = "";
+  const images = [];
   const m = ev.message;
   if (typeof m === "string") {
     if (selfQQ && m.indexOf("[CQ:at,qq=" + selfQQ) >= 0) atSelf = true;
     const mi = m.match(/\[CQ:image,[^\]]*url=([^,\]]+)/) || m.match(/\[CQ:mface,[^\]]*url=([^,\]]+)/);
-    if (mi) image = mi[1];
+    if (mi) images.push(mi[1]);
     text = m.replace(/\[CQ:face,[^\]]*\]/g, "[表情]").replace(/\[CQ:[^\]]+\]/g, "").trim();
   } else if (Array.isArray(m)) {
     for (const seg of m) {
       if (!seg) continue;
       if (seg.type === "text") text += (seg.data && seg.data.text) || "";
       else if (seg.type === "at" && selfQQ && String(seg.data && seg.data.qq) === selfQQ) atSelf = true;
-      else if (seg.type === "image" && !image) image = String((seg.data && (seg.data.url || seg.data.file)) || "");
+      else if (seg.type === "image") { const u = String((seg.data && (seg.data.url || seg.data.file)) || ""); if (u && images.length < 3) images.push(u); }
       else if (seg.type === "face") text += "[表情]";                      // QQ 小黄脸 → 文本占位
       else if (seg.type === "mface") {                                     // 表情包：有 url 当图片看，没有就用 summary
         const u = String((seg.data && seg.data.url) || "");
-        if (u && !image) image = u; else text += String((seg.data && seg.data.summary) || "[表情包]");
+        if (u && images.length < 3) images.push(u); else text += String((seg.data && seg.data.summary) || "[表情包]");
       }
       else if (seg.type === "bface") text += "[大表情]";
     }
     text = text.trim();
   }
-  return { text: text, atSelf: atSelf, image: image };
+  return { text: text, atSelf: atSelf, images: images };
 }
 // 把 QQ 图片下载到临时目录（拿不到就把图片丢了，按纯文字处理）
 async function downloadImage(url) {
@@ -343,7 +347,7 @@ async function onOneBot(ev) {
     if (cfg.groupRequireAt && !pm.atSelf && !selfQQ) { try { await refreshLogin(); } catch (e) {} pm = parseMessage(ev); }
     if (cfg.groupRequireAt && !pm.atSelf) return;
   }
-  if (!pm.text && !pm.image) return;
+  if (!pm.text && !pm.images.length) return;
   const sender = (ev && ev.sender) || {};
   const nick = String(sender.card || sender.nickname || "").trim().slice(0, 24);   // 群名片优先，其次昵称
 
@@ -357,15 +361,15 @@ async function onOneBot(ev) {
   }
   hits.push(nowMs); rateMap.set(rk, hits);
   lastRecv = Date.now();
-  const shown = pm.text || (pm.image ? "[图片]" : "");
+  const shown = pm.text || (pm.images.length ? (pm.images.length > 1 ? ("[" + pm.images.length + " 张图片]") : "[图片]") : "");
   recvCount++; lastText = shown.slice(0, 80);
-  recent.unshift({ t: nowMs, from: (kind === "group" ? ("群 " + gid) : ("私聊 " + uid)) + (nick ? " · " + nick : ""), text: (pm.image && !pm.text ? "[图片]" : shown).slice(0, 80) });
+  recent.unshift({ t: nowMs, from: (kind === "group" ? ("群 " + gid) : ("私聊 " + uid)) + (nick ? " · " + nick : ""), text: shown.slice(0, 80) });
   if (recent.length > RECENT_MAX) recent.length = RECENT_MAX;
   log("收到 " + (kind === "group" ? "群 " + gid : "私聊 " + uid) + (nick ? "（" + nick + "）" : "") + "：" + (shown).slice(0, 40));
   writeStatus();
   // 群聊：把说话人昵称带进文本（DSH 才知道是谁在说）；私聊不必
   const textForAi = (kind === "group" && nick && pm.text) ? (nick + "：" + pm.text) : pm.text;
-  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: textForAi, image: pm.image, uid: uid });
+  enqueue({ kind: kind, id: kind === "group" ? gid : uid, text: textForAi, images: pm.images, uid: uid });
 }
 
 // ---- HTTP 上报口 ----

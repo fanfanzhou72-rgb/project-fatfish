@@ -930,9 +930,12 @@ function normalizeSend(payload) {
   const raw = typeof payload === "string" ? payload : payload && typeof payload === "object" ? payload.text : "";
   const text = String(raw ?? "").trim();
   const image = payload && typeof payload === "object" && typeof payload.image === "string" ? payload.image.trim() : "";
-  if (!text && !image) return { ok: false, id, message: "空消息" };
+  const images = payload && typeof payload === "object" && Array.isArray(payload.images)
+    ? payload.images.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()).slice(0, 4)
+    : [];
+  if (!text && !image && !images.length) return { ok: false, id, message: "空消息" };
   if (text.length > 4000) return { ok: false, id, message: "一条最多 4000 字" };
-  return { ok: true, id: id || "m" + Date.now().toString(36), text, image };
+  return { ok: true, id: id || "m" + Date.now().toString(36), text, image, images };
 }
 
 function friendly(e) {
@@ -1111,7 +1114,7 @@ export function register(ctx) {
   let chatBusyNow = false;
   const endChat = () => { chatBusyNow = false; try { ctx.setActivity("chat", false); ctx.applyFps("chat:end"); } catch (e) {} };
 
-  async function runChat(evt, { id, text: _text, image }) {
+  async function runChat(evt, { id, text: _text, image, images }) {
     let text = _text || "";
     const userRawText = text;   // 用户原话
     let imageMarker = "";       // 用户发的图：存到 chat-scene\imgs 后，在历史里挂 [IMG:路径]
@@ -1125,12 +1128,20 @@ export function register(ctx) {
     chatBusyNow = true;
 
     // 看图：用户发了图 → 云端视觉先看一眼，把描述拼进 text（场景窗=私聊，发来就看）
-    if (image) {
-      let desc = "";
-      try { desc = await describeImage(fs.readFileSync(image)); log("看图完成", String(desc).slice(0, 60)); }
-      catch (e) { log("看图失败", String(e && e.message || e)); }
-      text = (text ? text + "\n" : "") + (desc ? "[用户发了一张图，图里：" + desc + "]" : "[用户发了一张图，但你现在看不清图里的内容]");
-      try { const sp = saveSceneImage(fs.readFileSync(image), path.extname(image).slice(1)); if (sp) imageMarker = "\n[IMG:" + sp + "]"; } catch (e) {}
+    const picList = [];
+    if (image) picList.push(image);
+    for (const p of (images || [])) if (p && !picList.includes(p)) picList.push(p);
+    if (picList.length) {
+      const parts = [];
+      for (let i = 0; i < picList.length; i++) {
+        let desc = "";
+        try { desc = await describeImage(fs.readFileSync(picList[i])); log("看图完成", String(desc).slice(0, 60)); }
+        catch (e) { log("看图失败", String(e && e.message || e)); }
+        const tag = picList.length === 1 ? "用户发了一张图" : ("用户发的第 " + (i + 1) + " 张图");
+        parts.push(desc ? ("[" + tag + "，图里：" + desc + "]") : ("[" + tag + "，但你现在看不清图里的内容]"));
+        try { const sp = saveSceneImage(fs.readFileSync(picList[i]), path.extname(picList[i]).slice(1)); if (sp) imageMarker += "\n[IMG:" + sp + "]"; } catch (e) {}
+      }
+      text = (text ? text + "\n" : "") + parts.join("\n");
     }
     if (!text) text = "（发了一张图）";
 

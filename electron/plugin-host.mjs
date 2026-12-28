@@ -628,9 +628,10 @@ export function createPluginHost(options = {}) {
         const text = String(args[0] == null ? "" : args[0]).trim().slice(0, 1000);
         const opt = args[1] && typeof args[1] === "object" ? args[1] : {};
         const image = typeof opt.image === "string" ? opt.image.trim() : "";
-        if (!text && !image) throw fail("EARGS", "chat 需要非空文本或 image");
+        const images = Array.isArray(opt.images) ? opt.images.filter(function (x) { return typeof x === "string" && x.trim(); }).map(function (x) { return x.trim(); }).slice(0, 4) : [];
+        if (!text && !image && !images.length) throw fail("EARGS", "chat 需要非空文本或 image");
         if (!hooks.chat) throw fail("ENOHOOK", "宿主没有接上 chat 实现");
-        return await hooks.chat({ text, image });
+        return await hooks.chat({ text, image, images });
       }
       case "subscribe": {
         // 订阅事件：登记到插件记录上，主进程推事件时会按订阅分发

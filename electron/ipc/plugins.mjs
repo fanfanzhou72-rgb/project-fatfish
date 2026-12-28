@@ -125,12 +125,12 @@ function makeRegisterMenu({ log, getHost }) {
 /** chat：往对话里注入一条用户消息并触发 AI */
 function makeChat({ getWin, log }) {
   let seq = 0;
-  return async ({ text, image }) => {
+  return async ({ text, image, images }) => {
     const w = getWin && getWin();
     if (!w || w.isDestroyed()) throw err("ENOWIN", "窗口不在");
     // 每次注入带一个唯一 id → 插件可以按 id 精确等到「自己这条」的 chat 事件（防串台）
     const id = "pp-" + Date.now().toString(36) + "-" + (++seq).toString(36) + "-" + Math.random().toString(36).slice(2, 6);
-    w.webContents.send("plugins:chat", { text, id, image: image || "" });
+    w.webContents.send("plugins:chat", { text, id, image: image || "", images: Array.isArray(images) ? images : [] });
     log("[plugins]", "chat 注入", text.slice(0, 40), "id=" + id);
     return { ok: true, id };
   };
