@@ -84,6 +84,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
         <div class="kv"><span class="k">上报口</span><span class="v" id="v-port">—</span></div>
         <div class="kv"><span class="k">OneBot</span><span class="v" id="v-ob">—</span></div>
         <div class="kv"><span class="k">登录 QQ</span><span class="v" id="v-qq">—</span></div>
+        <div class="kv"><span class="k">NapCat WebUI</span><span class="v" id="v-webui">—</span></div>
         <div class="kv"><span class="k">白名单</span><span class="v" id="v-allow">—</span></div>
         <div class="kv"><span class="k">队列</span><span class="v" id="v-queue">—</span></div>
         <div class="kv"><span class="k">最近一条</span><span class="v" id="v-last">—</span></div>
@@ -93,6 +94,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
         <div class="acts">
           <button class="btn" data-act="menu" data-label="查看状态">查看状态</button>
           <button class="btn" data-act="menu" data-label="QQ 接入 · 开关">开 / 关</button>
+          <button class="btn pri" data-act="menu" data-label="启动 NapCat">启动 NapCat</button>
           <button class="btn pri" data-act="menu" data-label="QQ 扫码登录">QQ 扫码登录</button>
           <button class="btn" data-act="menu" data-label="发测试消息">发测试消息</button>
           <button class="btn" data-act="menu" data-label="打开配置文件">打开配置文件</button>
@@ -194,6 +196,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
       ? ((S.cfg.onebotUrl || rs.onebotUrl || '—') + (rs.onebotOk ? ' · 已连' : ' · 未连上' + (rs.lastErr ? '（' + String(rs.lastErr).slice(0, 40) + '）' : '')))
       : ((S.cfg.onebotUrl || '—') + (d.online ? ' · 已连' : ' · 未连上'));
     $('v-qq').textContent = (rs && rs.selfQQ) ? (rs.selfQQ + (rs.selfNick ? ' / ' + rs.selfNick : '')) : (d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）'));
+    $('v-webui').textContent = (S.cfg.napcatWebui || '—') + (rs ? (rs.napcatOk ? ' · 在线' : ' · 没启动（点「启动 NapCat」）') : '');
     var u = list(S.cfg.allowUsers), g = list(S.cfg.allowGroups);
     $('v-allow').textContent = '私聊 ' + (u.length ? u.join(', ') : '（空）') + ' · 群 ' + (g.length ? g.join(', ') : '（空）') + (S.cfg.groupRequireAt === false ? '' : ' · 群要 @');
     $('v-queue').textContent = rs

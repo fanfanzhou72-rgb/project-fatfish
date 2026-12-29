@@ -23,6 +23,7 @@ const DEFAULTS = {
   port: 8081,
   onebotUrl: "http://127.0.0.1:3000",
   napcatWebui: "http://127.0.0.1:6099/webui",
+  napcatBoot: "",                 // 可选：NapCat 一键启动脚本路径（留空 = 自动找常见位置）
   allowUsers: "",
   allowGroups: "",
   groupRequireAt: true,
@@ -69,6 +70,7 @@ function writeStatus() {
       queue: queue.length, busy: !!busy, waiting: !!waiter,
       lastRecv: lastRecv, lastSent: lastSent, lastText: lastText,
       recvCount: recvCount, sentCount: sentCount,
+      napcatOk: !!napcatOk,
       recent: recent,
       lastTest: lastTest,
     }), "utf8");
@@ -122,9 +124,28 @@ function armLoginPoll() {
   if (timer) { try { clearTimeout(timer); } catch (e) {} timer = null; }
   const d = onebotOk ? 30000 : 10000;
   timer = setTimeout(function () {
-    void refreshLogin().then(function () { if (!onebotOk) noteOffline(); writeStatus(); armLoginPoll(); });
+    void refreshLogin().then(async function () { if (!onebotOk) { napcatOk = await napcatAlive(); noteOffline(); } else { napcatOk = true; } writeStatus(); armLoginPoll(); });
   }, d);
 }
+
+// 探一下 NapCat 的 WebUI 通不通（6099）—— 没起的时候打开网页只会看到「未发送任何数据」
+async function napcatAlive() {
+  try {
+    const r = await fetch(cfg.napcatWebui || "http://127.0.0.1:6099/webui", { method: "GET", signal: AbortSignal.timeout(2500) });
+    return true;   // 有响应（哪怕 401/404）就算活着
+  } catch (e) { return false; }
+}
+function napcatBootPath() {
+  const fsx = require("node:fs"), p = require("node:path");
+  const cands = [];
+  if (cfg.napcatBoot) cands.push(String(cfg.napcatBoot));
+  cands.push("D:\\新建文件夹 (2)\\_napcat\\shell\\一键启动.bat");
+  cands.push("D:\\qqnapcat\\一键启动.bat");
+  cands.push("D:\\新建文件夹 (2)\\_napcat\\shell\\launcher-win10.bat");
+  for (const c of cands) { try { if (c && fsx.existsSync(c)) return c; } catch (e) {} }
+  return "";
+}
+let napcatOk = false;
 
 function noteOffline() {
   const now = Date.now();
@@ -469,8 +490,27 @@ async function handleMenu(id) {
     return;
   }
   if (id === "login") {
+    napcatOk = await napcatAlive(); writeStatus();
+    if (!napcatOk) {
+      const bat = napcatBootPath();
+      const body = "NapCat 没在运行（WebUI 连不上：\n" + (cfg.napcatWebui || "http://127.0.0.1:6099/webui") + "）\n先启动它：菜单「QQ 接入 · 启动 NapCat」" + (bat ? "（" + bat + "）" : "（没找到启动脚本，手动跑 NapCat）");
+      warn("[qq] " + body.replace(/\n/g, " "));
+      try { await api.notify({ title: "QQ 接入 · NapCat 没在跑", body: body }); } catch (e) {}
+      return;
+    }
     openUrl(cfg.napcatWebui || "http://127.0.0.1:6099/webui");
     log("打开 NapCat 扫码登录页：" + cfg.napcatWebui);
+    return;
+  }
+  if (id === "startnapcat") {
+    const bat = napcatBootPath();
+    if (!bat) { try { await api.notify({ title: "QQ 接入", body: "没找到 NapCat 启动脚本（可在 plugin-config.json 的 qq-bridge.napcatBoot 里填路径）" }); } catch (e) {} return; }
+    try {
+      require("node:child_process").spawn("cmd.exe", ["/c", "start", "", bat], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+      log("启动 NapCat：" + bat);
+      try { await api.notify({ title: "QQ 接入", body: "正在启动 NapCat… 起来后点「QQ 扫码登录」扫一下" }); } catch (e) {}
+    } catch (e) { warn("启动 NapCat 失败：" + String(e && e.message ? e.message : e)); }
+    setTimeout(async function () { napcatOk = await napcatAlive(); writeStatus(); }, 8000);
     return;
   }
   if (id === "openconfig") { await openConfigFile(); return; }
@@ -519,6 +559,7 @@ module.exports = {
         { id: "status", label: "QQ 接入 · 查看状态" },
         { id: "toggle", label: "QQ 接入 · 开关" },
         { id: "login", label: "QQ 扫码登录（打开 NapCat 网页）" },
+        { id: "startnapcat", label: "QQ 接入 · 启动 NapCat" },
         { id: "test", label: "QQ 接入 · 发测试消息" },
         { id: "openconfig", label: "QQ 接入 · 打开配置文件（填白名单）" },
         { id: "reload", label: "QQ 接入 · 重读配置" },
