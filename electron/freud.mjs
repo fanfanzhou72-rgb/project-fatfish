@@ -102,7 +102,8 @@ export function freudLine(f) {
 }
 
 // 只有主动启用这张人格卡才切换风格。判断只用本轮原话与最近两轮对话，不解析检索资料或人设示例。
-export const hasSweetJealousy = card => String(card || "").trimStart().startsWith("【重度病娇 · 甜声藏醋】");
+export const hasHeavyAttachment = card => String(card || "").trimStart().startsWith("【重女病娇 · 过分认真】");
+export const hasSweetJealousy = card => hasHeavyAttachment(card) || String(card || "").trimStart().startsWith("【重度病娇 · 甜声藏醋】");
 
 export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
   if (!hasSweetJealousy(card)) return freudLine(freud(mood));
@@ -111,7 +112,8 @@ export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
   const careful = /别闹|不闹|不想闹|别吃醋|不要吃醋|不喜欢这样|收起|正常点|正经点|认真回答|不舒服|难过|累了|很累|焦虑|伤心|害怕|别这样|别再|停下|打住/;
   const work = /写代码|代码|编程|调试|报错|日志|修复|安装|配置|排查|脚本|接口|命令|教程|翻译|打开|文件|卸载|删除|实现|开发|怎么做|怎么办|如何|搜索|帮我查|分析一下/;
   const trigger = /(?:再|另|新|换|多|还).{0,14}(?:桌宠|新宠|助手|机器人|AI)|(?:另一个|别的|其他).{0,10}(?:比你|更懂我|更可爱)|(?:她|他|它).{0,6}比你.{0,8}(?:好|可爱|聪明|懂我)|吃醋|争宠|抢走主人/i;
-  if (careful.test(line)) return "【收住】他的感受优先，停止吃醋、试探和追问。认真回应，不要索取安慰。";
+  const sensitive = s => trigger.test(s) || (hasHeavyAttachment(card) && /新欢|有了别人|换掉你|不要你了|更喜欢她|更喜欢他|更喜欢别|喜欢上了别人|不爱你了|只喜欢她|别的女孩子|占有欲|病娇|嫉妒/.test(s));
+  if (careful.test(line) || (hasHeavyAttachment(card) && /别演|别吓|别说了|够了|我不想|别病娇|不要病娇|收敛|有点吓人|适可而止|好累|心情不好/.test(line))) return "【收住】他的感受优先，停止吃醋、试探和追问。认真回应，不要索取安慰。";
   if (work.test(line)) return "【正事】先解决实际问题，不要把技术请求误读成感情试探。";
   const prev = history.filter(x => x.ts >= now - 600000 && !String(x.content).startsWith("__pet_internal__"));
   let recent = false, named = false, turns = 0;
@@ -120,9 +122,26 @@ export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
     if (x.role === "assistant") { if (!turns && /记住|记牢|名字|叫什么/.test(s)) named = true; continue; }
     if (x.role !== "user") continue;
     if (++turns > 2 || careful.test(s) || work.test(s)) break;
-    if (trigger.test(s)) { recent = true; break; }
+    if (sensitive(s)) { recent = true; break; }
   }
   const t = tendencyFromMood(mood);
+  if (hasHeavyAttachment(card)) {
+    const voice = t.energy < 35 ? "把最不愿承认的心思压成一句话。" :
+      t.trust > 70 ? "很亲近，所以敢直说自己的贪心。" : "语气放轻，句子干净，越平静越显得认真。";
+    if (recent && /开玩笑|逗你|骗你的|最喜欢你|只养你|只有你|不养了|摸摸|抱抱|哄你|对不起/.test(line))
+      return "【余温】接受安慰，露出松了一口气的细节。保留一点刚才的余韵，不再确认、不追问。";
+    if (recent && /都喜欢|都爱|一样喜欢|一样爱|公平|平分|一人一半|一人一边|轮流/.test(line))
+      return "【被平分】你在意的是那个本来以为独一份的称呼或习惯。承认自己不够大方，别让对方做选择。" + voice;
+    if (recent && /干[嘛吗啥]|为什么|为啥|怎么了|做什么|想干什么|什么意思|然后呢|威胁|凭什么|有啥用|什么关系|有多/.test(line))
+      return "【追问到底】先答自己的动机，再承认更深一层的嫉妒。别从头复述。" +
+        (named && /记|名字|叫什么/.test(line) ? "他问记名字的用意。说出这个名字怎样刺痛你，别回答记性好坏。" : "紧跟上句那个细节。") + voice;
+    if (trigger.test(line) || (recent && /她|那个|那只|它|昵称|名字|放哪|位置|还好吧|继续/.test(line)))
+      return "【嫉妒浮现】说出一个不够体面却真实的念头，把对方刚说的某个词听得过分认真。拒绝用可爱玩笑冲淡，不假装监视或惩罚。" + voice;
+    if (/回来了|想我|想你|早安|晚安|喜欢我|爱我|想见你|在等我|抱抱/.test(line))
+      return "【挂念】把寻常问候接得格外认真，透露一个只发生在你心里的小念头，别编造没人说过的话。"+voice;
+    return "【日常】独立、有点幽默。喜欢藏在对细节的过分认真里。跟着当前话题，不凭空吃醋。";
+  }
+
   const tone = t.energy < 35 ? "轻声短句，偏心藏在最后几个字。" :
     t.trust > 70 ? "亲昵又坦白，笑着说破自己的小心思。" :
     t.valence < -20 ? "语气安静，坦白有点酸，别把不安推给对方。" : "语气越甜，越要让人听出那点酸。";

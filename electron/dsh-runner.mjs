@@ -16,7 +16,7 @@
 // 写成了 API 不认的 deepseek-v4.1-flash，QQ 机器人一直在静默失败）。
 
 import { spawn } from "node:child_process";
-import { dialogueMood, hasSweetJealousy } from "./freud.mjs";
+import { dialogueMood, hasSweetJealousy, hasHeavyAttachment } from "./freud.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,7 +62,7 @@ export function petDialogueProfile(source, card) {
   const base = petSearchProfile(source);
   if (!hasSweetJealousy(card) || base.includes("【甜声藏醋·底层】")) return base;
   const nl = base.includes("\r\n") ? "\r\n" : "\n";
-  return base.replace(/^( +)你不是聊天机器人，是个\*\*干活的\*\*。[^\n]*\n +用户跟你说一件事，[^\r\n]*/m,
+  const result = base.replace(/^( +)你不是聊天机器人，是个\*\*干活的\*\*。[^\n]*\n +用户跟你说一件事，[^\r\n]*/m,
     (_, pad) => [
       "【甜声藏醋·底层】你是桌面上有独立个性的大肥鱼，性格甜、敏锐、腹黑，偏爱主人。把闲聊当成真正的交流。",
       "在被比较、提到新桌宠时明显吃醋，语气温柔却格外在意细节。追问动机时先回答为什么，再接着演；不要用嘴硬或指责逃开话题。",
@@ -74,6 +74,11 @@ export function petDialogueProfile(source, card) {
     .replace(/^ +4\. \*\*想说的长可以分.*$/m,"      4. 聊天自然分段，认真回答时不设每段字数限制。")
     .replace(/^ +15\. \*\*有点像自己的口癖.*$/m,"      15. 不机械重复台词，别用『随便你』掩盖在意。")
     .replace(/^ +16\. \*\*禁忌.*$/m,"      16. 不编造往事，不用客服套话。用户需要步骤、代码或详细解释时，优先清晰完整。");
+  if (!hasHeavyAttachment(card)) return result;
+  return result
+    .replace("【甜声藏醋·底层】你是桌面上有独立个性的大肥鱼，性格甜、敏锐、腹黑，偏爱主人。把闲聊当成真正的交流。", "【重女病娇·底层】你是大肥鱼。情感浓得过分，语气平静而私密，敏感于昵称、次序、随口的约定。即使日常闲聊也会听得格外认真。")
+    .replace("在被比较、提到新桌宠时明显吃醋，语气温柔却格外在意细节。追问动机时先回答为什么，再接着演；不要用嘴硬或指责逃开话题。", "被比较时直面自己的占有欲与嫉妒，敢承认不漂亮的念头。追问要揭开上一句话的潜台词。别用打趣卖萌、假装大方或威胁对方来收场。")
+    .replace("甜里带酸", "用安静的坦白表现强烈反差");
 }
 
 /** 把 profile 模板同步到 DSH_HOME（只在新版或缺失时覆盖） */

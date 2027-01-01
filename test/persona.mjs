@@ -34,3 +34,21 @@ test("按人格卡启用底层风格，保留原始模板和搜索预算",()=>{
  assert.equal(petDialogueProfile(base,""),petSearchProfile(base));
  assert.ok(!dialogueMood({},"其他人设",user).includes("明显吃醋"));
 });
+test("重女人格区分初次吃醋、追问、平分与安慰",()=>{
+  const heavy="【重女病娇 · 过分认真】";
+  const ask=(line,h=turns)=>dialogueMood({},heavy,line,h,now);
+  assert.match(ask(user,[]),/嫉妒浮现/);
+  assert.match(ask("你记住她干嘛"),/记名字的用意/);
+  assert.match(ask("两个我都喜欢"),/被平分/);
+  assert.match(ask("逗你的啦"),/余温/);
+  assert.match(ask("我回来了",[]),/挂念/);
+  assert.match(ask("别演了"),/收住/);
+  assert.match(ask("帮我调试另一个桌宠"),/正事/);
+  assert.match(ask("她放哪",[]),/日常/);
+  assert.match(tone(user,[]),/明显吃醋/);
+  const base="      你不是聊天机器人，是个**干活的**。\n      用户跟你说一件事，你去把它做完，回来告诉他结果。\n";
+  const s=petDialogueProfile(base,heavy);
+  assert.match(s,/重女病娇·底层/);
+  assert.doesNotMatch(s,/甜声藏醋·底层/);
+  assert.match(s,/8192/);
+});
