@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld("pet", {
 // ---- AI 对话桥：独立命名空间 petAi（不覆盖上面的 pet；API Key 永不下发，只给 hasKey）----
 // 主窗只转发文字，用本次请求 ID 补回检索所得的图片，禁止传入本地文件路径。
 const searchPhotos = new Map();
+// 只回传插件请求编号与错误码，避免聊天失败后 QQ 一直空等。
+ipcRenderer.on("chat:error", (_e, d) => {
+  if (typeof d?.id === "string" && d.id.startsWith("pp-")) {
+    ipcRenderer.send("pet:event", "chat-error", {id:d.id, code:String(d.code || "UNKNOWN")});
+  }
+});
 ipcRenderer.on("chat:done", (_e, d) => {
   if (d?.model !== "bing" || !d.id?.startsWith("pp-") || !d.images?.[0]?.dataUrl) return;
   searchPhotos.set(d.id, d.images[0].dataUrl);

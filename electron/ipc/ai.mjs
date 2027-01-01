@@ -1561,7 +1561,7 @@ export function register(ctx) {
       if (!pc.on) return { ok: false, skip: "off" };
       const now = Date.now();
       if (now - lastProactiveAt < pc.cooldownMin * 60000) return { ok: false, skip: "cooldown" };
-      if (llm.isBusy()) return { ok: false, skip: "busy" };
+      if (chatBusyNow || llm.isBusy()) return { ok: false, skip: "busy" };
       const s = settings();
       if (!s.apiKey) return { ok: false, skip: "nokey" };
       const mm = ctx.getMood ? ctx.getMood() : null;

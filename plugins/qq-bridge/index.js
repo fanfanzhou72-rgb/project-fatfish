@@ -30,7 +30,8 @@ const DEFAULTS = {
 };
 
 const QUEUE_MAX = 5;        // 排队上限，超了丢最旧
-const ASK_TIMEOUT_MS = Number(process.env.QQ_BRIDGE_ASK_TIMEOUT_MS) || 30000;  // 等 DSH 回复的超时（环境变量可覆盖：测试用）
+const NOTICE_MS = Number(process.env.QQ_BRIDGE_NOTICE_MS) || 30000;
+const ASK_TIMEOUT_MS = Number(process.env.QQ_BRIDGE_ASK_TIMEOUT_MS) || 16 * 60 * 1000; // DSH 单次最长 15 分钟，预留启动和传输时间
 const SEG_DELAY_MS = 600;      // 分段发之间的间隔
 const SEG_MAX = 6;             // 一条回复最多拆几段
 const RATE_WINDOW_MS = 60000;   // 限流窗口
@@ -84,7 +85,7 @@ const seenIds = new Map();   // message_id → 时间（去重：OneBot 重连/�
 const queue = [];
 let busy = false;
 let generation = 0;
-let waiter = null;   // { resolve, timer }
+let waiter = null;   // 同时只等一个会话的最终结果
 
 function log() { try { api && api.log("[qq] " + Array.prototype.join.call(arguments, " ")); } catch (e) {} }
 function warn() { try { api && api.warn("[qq] " + Array.prototype.join.call(arguments, " ")); } catch (e) {} }
@@ -157,7 +158,7 @@ function noteOffline() {
 }
 
 // ---- 发回 QQ（分段 + 失败重试一次） ----
-async function oneSend(kind, id, text, atQQ, epoch = generation, photo) {
+async function oneSend(kind, id, text, atQQ, epoch = generation, photo, progress = false) {
   const url = baseUrl() + (kind === "group" ? "/send_group_msg" : "/send_private_msg");
   const msg = [];
   if (kind === "group" && atQQ) msg.push({ type: "at", data: { qq: String(atQQ) } });
@@ -173,13 +174,13 @@ async function oneSend(kind, id, text, atQQ, epoch = generation, photo) {
     try {
       const r = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify(body), signal: AbortSignal.timeout(progress ? 4000 : 15000),
       });
       const j = await r.json();
       if (j && j.status === "ok") return true;
       throw new Error("OneBot 返回 " + JSON.stringify(j).slice(0, 120));
     } catch (e) {
-      if (attempt === 2) { warn("发回 QQ 失败：" + String(e && e.message ? e.message : e)); return false; }
+      if (progress || attempt === 2) { warn("发回 QQ 失败：" + String(e && e.message ? e.message : e)); return false; }
       await sleep(500);
     }
   }
@@ -248,29 +249,78 @@ async function sendQQ(kind, id, text, opts) {
 function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 // ---- 等 DSH 的一句回复 ----
-function askDeskPet(text, imgPaths) {
+function askDeskPet(item, imgPaths) {
+  const epoch = generation;
+  const opt = imgPaths.length === 1 ? { image: imgPaths[0] } : imgPaths.length ? { images: imgPaths } : undefined;
   return new Promise(function (resolve) {
-    if (waiter) { try { clearTimeout(waiter.timer); } catch (e) {} try { waiter.resolve(""); } catch (e) {} waiter = null; }
-    // 带图片的消息要等 describeImage（云端视觉，每张可能十几秒）→ 超时放宽到 60s
-    const waitMs = (imgPaths && imgPaths.length) ? Math.max(ASK_TIMEOUT_MS, 60000) : ASK_TIMEOUT_MS;
-    const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(waitMs / 1000) + "s）——api.chat 可能没接上"); resolve({ text: "", timeout: true }); }, waitMs);
-    const current = waiter = { resolve: function (s, photo) { resolve({ text: s || "", photo, timeout: false }); }, timer: t, id: "" };
-    writeStatus();
-    try {
-      const opt = (imgPaths && imgPaths.length) ? (imgPaths.length === 1 ? { image: imgPaths[0] } : { images: imgPaths }) : undefined;
-      Promise.resolve(api.chat(text || "", opt)).then(function (r) {
-        if (waiter === current && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
-      }).catch(function (e) {
-        if (waiter !== current) return;
-        warn("api.chat 失败：" + String(e && e.message ? e.message : e));
-        if (waiter) { clearTimeout(waiter.timer); waiter = null; }
-        resolve("");
-      });
-    } catch (e) {
-      warn("api.chat 抛错：" + String(e && e.message ? e.message : e));
-      if (waiter) { clearTimeout(waiter.timer); waiter = null; }
-      resolve("");
+    const started = Date.now();
+    let retry, notice, deadline, pendingNotice, attempt = 0, retryCount = 0;
+    const current = waiter = { id: "", ready: false, early: [], receive, cancel: () => finish({}) };
+    function active() { return current === waiter && epoch === generation && cfg.enabled; }
+    function finish(result) {
+      if (current !== waiter) return;
+      waiter = null;
+      clearTimeout(retry);
+      clearTimeout(notice);
+      clearTimeout(deadline);
+      writeStatus();
+      // 进度提醒和最后的图文串行发送，避免答案后又冒出“还在想”。
+      Promise.resolve(pendingNotice).then(() => resolve(result), () => resolve(result));
     }
+    function receive(kind, p) {
+      if (!active() || retry) return;
+      const id = String(p.id || "");
+      if (!current.ready) {
+        // 主进程有时会先报 BUSY，后返回 api.chat 的请求编号。
+        if (current.early.length < 12) current.early.push({kind, p});
+        return;
+      }
+      if (current.id ? id !== current.id : id && !id.startsWith("qq-")) return;
+      if (kind === "chat-error") {
+        if (p.code === "BUSY") {
+          const delay = Math.min(8000, 1000 * 2 ** Math.min(retryCount++, 3));
+          retry = setTimeout(() => { retry = null; submit(); }, delay);
+          return;
+        }
+        warn("聊天未完成，错误码 " + String(p.code || "UNKNOWN").slice(0, 40));
+        finish({ text: p.code === "NO_KEY" ? "还没配置聊天服务，暂时没法回答。" : "这次对话出了点问题，稍后再试试吧。" });
+        return;
+      }
+      const text = String(p.text || "").trim();
+      log("对话结束，等待 " + (Date.now() - started) + "ms，忙碌重试 " + retryCount + " 次");
+      finish({ text, photo: p.aborted ? undefined : p.photo });
+    }
+    async function submit() {
+      if (!active()) return;
+      const seq = ++attempt;
+      current.ready = false;
+      current.id = "";
+      current.early = [];
+      try {
+        const r = await api.chat(item.text || "", opt);
+        if (!active() || seq !== attempt) return;
+        if (r?.ok === false) throw Error("注入失败");
+        current.id = String(r?.id || "");
+        current.ready = true;
+        for (const e of current.early.splice(0)) receive(e.kind, e.p);
+      } catch {
+        if (active() && seq === attempt) finish({text:"这次没连上桌宠，稍后再试试吧。"});
+      }
+    }
+    notice = setTimeout(() => {
+      if (!active()) return;
+      log("仍在等待本条回复，发送一次进度提醒");
+      pendingNotice = oneSend(item.kind, item.id, "我还在处理这条，等我一下～不用重发。", item.uid, epoch, undefined, true)
+        .then(ok => { if (ok && epoch === generation) { sentCount++; lastSent = Date.now(); writeStatus(); } })
+        .catch(() => {});
+    }, NOTICE_MS);
+    deadline = setTimeout(() => {
+      if (!active()) return;
+      warn("等待正式回复达到上限，结束本条等待");
+      finish({text:"这条等了太久，暂时没拿到结果。请稍后再试。"});
+    }, ASK_TIMEOUT_MS);
+    writeStatus();
+    void submit();
   });
 }
 
@@ -295,11 +345,10 @@ async function pump() {
         for (const u of (item.images || [])) { if (epoch !== generation) break; const p = await downloadImage(u); if (p) paths.push(p); }
         if (epoch !== generation || !cfg.enabled) continue;
         if ((item.images || []).length && !paths.length) warn("图片没拿到 → 这条按纯文字处理");
-        const r = await askDeskPet(item.text, paths);
+        const r = await askDeskPet(item, paths);
         if (epoch !== generation || !cfg.enabled) continue;
         const reply = (r && r.text) || "";
         if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid, photo: r.photo });
-        else if (r && r.timeout) await sendQQ(item.kind, item.id, "（想太久了…我先缓会儿，等会儿再喊我）", { uid: item.uid });
       } catch (e) { warn("处理一条出错：" + String(e && e.message ? e.message : e)); }
     }
   } finally { busy = false; writeStatus(); }
@@ -413,10 +462,7 @@ async function onOneBot(ev, epoch) {
 function stopServer() {
   generation++;
   queue.length = 0;
-  if (waiter) {
-    const cur = waiter; waiter = null;
-    clearTimeout(cur.timer); cur.resolve("");
-  }
+  if (waiter) waiter.cancel();
   if (server) { try { server.close(); } catch (e) {} server = null; }
   writeStatus();
 }
@@ -594,23 +640,8 @@ module.exports = {
   async start(a) {
     api = a;
     try { cfg = Object.assign({}, DEFAULTS, await api.config.get()); } catch (e) { warn("读配置失败：" + (e && e.message)); }
-    api.onEvent(["chat", "menu"], function (kind, payload) {
-      if (kind === "chat" && waiter) {
-        const p = payload || {};
-        // 优先按 id 精确匹配（api.chat 会回一个 id，renderer 用同一个 id 发对话）
-        if (waiter.id) {
-          if (String(p.id || "") !== waiter.id) return;
-        } else if (p.id && String(p.id).indexOf("qq-") !== 0) {
-          return;   // 旧 renderer（没有回传 id）→ 退回前缀过滤
-        }
-        const txt = String(p.text || "").trim();
-        const w = waiter; waiter = null;
-        try { clearTimeout(w.timer); } catch (e) {}
-        if (p.aborted) { warn("DSH 被打断" + (txt ? "（把已说的半句发回）" : "（没说完，跳过）")); w.resolve(txt); return; }
-        if (!txt) warn("回复为空，继续下一条");
-        w.resolve(txt, p.photo);
-        return;
-      }
+    api.onEvent(["chat", "chat-error", "menu"], function (kind, payload) {
+      if (kind === "chat" || kind === "chat-error") { waiter?.receive(kind, payload || {}); return; }
       if (kind === "menu" && payload && payload.id) void handleMenu(String(payload.id));
     });
     try {
@@ -636,7 +667,6 @@ module.exports = {
   async stop() {
     stopServer();
     if (timer) { clearInterval(timer); timer = null; }
-    if (waiter) { try { clearTimeout(waiter.timer); } catch (e) {} waiter = null; }
     busy = false;
     queue.length = 0;
     api = null;

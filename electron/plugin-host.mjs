@@ -321,10 +321,10 @@ export function createPluginHost(options = {}) {
           const first = found.find(entry => entry.manifest.id === id);
           if (di > 0 && first && !first.builtin) {
             // 只迁移已知的旧版未修改副本。保留磁盘文件和用户改过的插件。
-            if (id === "qq-bridge" && ["1.0.0","1.0.1"].includes(first.manifest.version) && v.manifest.version === "1.0.2") {
+            if (id === "qq-bridge" && ["1.0.0","1.0.1","1.0.2"].includes(first.manifest.version) && v.manifest.version === "1.0.3") {
               try {
                 const hash = createHash("sha256").update(fs.readFileSync(first.manifest.mainAbs)).digest("hex");
-                if (hash === "fa76158e71050cd7bd89c10c643c5b1657c29c5b0fbbce0e1c8424f6712e6baa" || hash === "1f1417f98ee59693f0ea1dd8d7a96dcd435420081fabc8f1a7b31b2b956fb97a") {
+                if (hash === "fd6293d86a784abc971b8828ba13b538c30ab63107a5d80bdb4c6d78c95e0690" || hash === "fa76158e71050cd7bd89c10c643c5b1657c29c5b0fbbce0e1c8424f6712e6baa" || hash === "1f1417f98ee59693f0ea1dd8d7a96dcd435420081fabc8f1a7b31b2b956fb97a") {
                   Object.assign(first, {dir,manifest:v.manifest,builtin:true});
                   hostLog("info", "旧版 QQ 接入已由新版内置插件接管，用户文件保留");
                   continue;
