@@ -45,6 +45,18 @@ function resourcesRoot() {
   return path.join(proj, "vendor");
 }
 
+// 仅覆盖内置 DSH 的联网搜索工具。普通对话沿用模型默认输出预算。
+export function petSearchProfile(source) {
+  if (/^- id: web-search-deepseek\s*$/m.test(source)) return source;
+  const nl = source.includes("\r\n") ? "\r\n" : "\n";
+  return source.trimEnd() + nl + [
+    "- id: web-search-deepseek",
+    "  config:",
+    "    maxTokens: 8192",
+    "",
+  ].join(nl);
+}
+
 /** 把 profile 模板同步到 DSH_HOME（只在新版或缺失时覆盖） */
 function ensureProfile(home, log = () => {}) {
   const src = path.join(resourcesRoot(), "dsh-profiles", "pet");
@@ -56,12 +68,11 @@ function ensureProfile(home, log = () => {}) {
     const s = path.join(src, f);
     if (!fs.existsSync(s)) continue;
     const d = path.join(dst, f);
-    // 内容不同才覆盖（保留用户的本地改动不会被误伤，但也保证升级能生效）
-    let same = false;
-    try {
-      same = fs.existsSync(d) && fs.readFileSync(s, "utf8") === fs.readFileSync(d, "utf8");
-    } catch {}
-    if (!same) fs.copyFileSync(s, d);
+    const source = fs.readFileSync(s, "utf8");
+    const content = f === "cordis.patch.yml" ? petSearchProfile(source) : source;
+    if (!fs.existsSync(d) || fs.readFileSync(d, "utf8") !== content) {
+      fs.writeFileSync(d, content, "utf8");
+    }
   }
 
   // profile 的 bundles 里挂了 dsh-purge，DSH 会从 **profile 自己的 node_modules**
