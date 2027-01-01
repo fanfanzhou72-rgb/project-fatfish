@@ -83,6 +83,7 @@ const recent = [];           // 最近收到的几条（面板显示）
 const seenIds = new Map();   // message_id → 时间（去重：OneBot 重连/重复推送不重复回）
 const queue = [];
 let busy = false;
+let generation = 0;
 let waiter = null;   // { resolve, timer }
 
 function log() { try { api && api.log("[qq] " + Array.prototype.join.call(arguments, " ")); } catch (e) {} }
@@ -121,6 +122,7 @@ async function refreshLogin() {
 
 // 登录轮询：在线 30s 一次；掉线时 10s 一次（连上更快）
 function armLoginPoll() {
+  if (!api) return;
   if (timer) { try { clearTimeout(timer); } catch (e) {} timer = null; }
   const d = onebotOk ? 30000 : 10000;
   timer = setTimeout(function () {
@@ -155,7 +157,7 @@ function noteOffline() {
 }
 
 // ---- 发回 QQ（分段 + 失败重试一次） ----
-async function oneSend(kind, id, text, atQQ) {
+async function oneSend(kind, id, text, atQQ, epoch = generation) {
   const url = baseUrl() + (kind === "group" ? "/send_group_msg" : "/send_private_msg");
   const msg = [];
   if (kind === "group" && atQQ) msg.push({ type: "at", data: { qq: String(atQQ) } });
@@ -164,6 +166,7 @@ async function oneSend(kind, id, text, atQQ) {
     ? { group_id: Number(id), message: msg }
     : { user_id: Number(id), message: msg };
   for (let attempt = 1; attempt <= 2; attempt++) {
+    if (!cfg.enabled || epoch !== generation) return false;
     try {
       const r = await fetch(url, {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -224,16 +227,18 @@ function splitReply(t) {
 }
 
 async function sendQQ(kind, id, text, opts) {
+  const epoch = generation;
+  let delivered = 0;
   const segs = splitReply(plainify(text));
   for (let i = 0; i < segs.length; i++) {
     const atQQ = (kind === "group" && i === 0 && opts && opts.uid) ? opts.uid : "";
-    const ok = await oneSend(kind, id, segs[i], atQQ);
-    if (!ok) break;
+    const ok = await oneSend(kind, id, segs[i], atQQ, epoch);
+    if (!ok || epoch !== generation) break;
+    lastSent = Date.now(); sentCount++; delivered++; writeStatus();
     if (i < segs.length - 1) await sleep(SEG_DELAY_MS + Math.floor(Math.random() * 400));
   }
-  lastSent = Date.now();
-  sentCount += segs.length;
-  log("已发回 " + (kind === "group" ? "群 " + id : "私聊 " + id) + "（" + segs.length + " 段）");
+  if (delivered) log("已发回 " + (kind === "group" ? "群 " : "私聊 ") + id + "（" + delivered + "/" + segs.length + " 段）");
+  if (delivered < segs.length) warn("回复未全部发出，成功 " + delivered + "/" + segs.length + " 段");
   writeStatus();
 }
 
@@ -246,12 +251,14 @@ function askDeskPet(text, imgPaths) {
     // 带图片的消息要等 describeImage（云端视觉，每张可能十几秒）→ 超时放宽到 60s
     const waitMs = (imgPaths && imgPaths.length) ? Math.max(ASK_TIMEOUT_MS, 60000) : ASK_TIMEOUT_MS;
     const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(waitMs / 1000) + "s）——api.chat 可能没接上"); resolve({ text: "", timeout: true }); }, waitMs);
-    waiter = { resolve: function (s) { resolve({ text: s || "", timeout: false }); }, timer: t, id: "" };
+    const current = waiter = { resolve: function (s) { resolve({ text: s || "", timeout: false }); }, timer: t, id: "" };
+    writeStatus();
     try {
       const opt = (imgPaths && imgPaths.length) ? (imgPaths.length === 1 ? { image: imgPaths[0] } : { images: imgPaths }) : undefined;
       Promise.resolve(api.chat(text || "", opt)).then(function (r) {
-        if (waiter && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
+        if (waiter === current && r && typeof r === "object" && r.id) waiter.id = String(r.id);   // 记住这条的 chat id
       }).catch(function (e) {
+        if (waiter !== current) return;
         warn("api.chat 失败：" + String(e && e.message ? e.message : e));
         if (waiter) { clearTimeout(waiter.timer); waiter = null; }
         resolve("");
@@ -278,11 +285,15 @@ async function pump() {
   try {
     while (queue.length) {
       const item = queue.shift();
+      const epoch = generation;
+      writeStatus();
       try {
         const paths = [];
-        for (const u of (item.images || [])) { const p = await downloadImage(u); if (p) paths.push(p); }
+        for (const u of (item.images || [])) { if (epoch !== generation) break; const p = await downloadImage(u); if (p) paths.push(p); }
+        if (epoch !== generation || !cfg.enabled) continue;
         if ((item.images || []).length && !paths.length) warn("图片没拿到 → 这条按纯文字处理");
         const r = await askDeskPet(item.text, paths);
+        if (epoch !== generation || !cfg.enabled) continue;
         const reply = (r && r.text) || "";
         if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
         else if (r && r.timeout) await sendQQ(item.kind, item.id, "（想太久了…我先缓会儿，等会儿再喊我）", { uid: item.uid });
@@ -340,7 +351,8 @@ async function downloadImage(url) {
   } catch (e) { warn("图片下载出错：" + String(e && e.message ? e.message : e)); return ""; }
 }
 
-async function onOneBot(ev) {
+async function onOneBot(ev, epoch) {
+  if (!cfg.enabled || epoch !== generation) return;
   if (!ev || ev.post_type !== "message") return;
   const kind = ev.message_type === "group" ? "group" : (ev.message_type === "private" ? "private" : "");
   if (!kind) return;
@@ -368,6 +380,7 @@ async function onOneBot(ev) {
     if (cfg.groupRequireAt && !pm.atSelf && !selfQQ) { try { await refreshLogin(); } catch (e) {} pm = parseMessage(ev); }
     if (cfg.groupRequireAt && !pm.atSelf) return;
   }
+  if (!cfg.enabled || epoch !== generation) return;
   if (!pm.text && !pm.images.length) return;
   const sender = (ev && ev.sender) || {};
   const nick = String(sender.card || sender.nickname || "").trim().slice(0, 24);   // 群名片优先，其次昵称
@@ -395,13 +408,22 @@ async function onOneBot(ev) {
 
 // ---- HTTP 上报口 ----
 function stopServer() {
+  generation++;
+  queue.length = 0;
+  if (waiter) {
+    const cur = waiter; waiter = null;
+    clearTimeout(cur.timer); cur.resolve("");
+  }
   if (server) { try { server.close(); } catch (e) {} server = null; }
   writeStatus();
 }
 function startServer() {
   stopServer();
   const port = Number(cfg.port) || 8081;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) { warn("无效的上报端口"); return; }
+  const epoch = generation;
   server = http.createServer(function (req, res) {
+    req.setEncoding("utf8");
     if (req.method !== "POST") { res.writeHead(200, { "Content-Type": "text/plain" }); res.end("qq-bridge"); return; }
     let b = "";
     req.on("data", function (c) { b += c; if (b.length > 2 * 1024 * 1024) req.destroy(); });
@@ -410,10 +432,10 @@ function startServer() {
       res.end("{}");
       let ev = null;
       try { ev = JSON.parse(b); } catch (e) { return; }
-      void onOneBot(ev).catch(function (e) { warn("处理事件出错：" + String(e && e.message ? e.message : e)); });
+      void onOneBot(ev, epoch).catch(function (e) { warn("处理事件出错：" + String(e && e.message ? e.message : e)); });
     });
   });
-  server.on("error", function (e) { warn("监听 127.0.0.1:" + port + " 失败：" + String(e && e.message ? e.message : e)); server = null; writeStatus(); });
+  server.on("error", function (e) { if (epoch !== generation) return; warn("监听 127.0.0.1:" + port + " 失败：" + String(e && e.message ? e.message : e)); server = null; writeStatus(); });
   server.listen(port, "127.0.0.1", function () { log("OneBot 上报口已监听 127.0.0.1:" + port); writeStatus(); });
   if (!listOf(cfg.allowUsers).length && !listOf(cfg.allowGroups).length) warn("白名单是空的：私聊/群都不会回。去 plugin-config.json 的 qq-bridge 段填 allowUsers / allowGroups");
 }
@@ -434,7 +456,8 @@ async function openConfigFile() {
   try {
     const p = configPath();
     let all = {};
-    try { all = JSON.parse(require("node:fs").readFileSync(p, "utf8").replace(/^\uFEFF/, "")) || {}; } catch (e) { all = {}; }
+    if (require("node:fs").existsSync(p)) all = JSON.parse(require("node:fs").readFileSync(p, "utf8").replace(/^\uFEFF/, ""));
+    if (!all || typeof all !== "object" || Array.isArray(all)) throw new Error("无效配置，已保留原文件");
     if (!all["qq-bridge"] || typeof all["qq-bridge"] !== "object") {
       all["qq-bridge"] = Object.assign({}, DEFAULTS);
       try { require("node:fs").mkdirSync(require("node:path").dirname(p), { recursive: true }); } catch (e) {}
@@ -479,9 +502,11 @@ async function handleMenu(id) {
     return;
   }
   if (id === "toggle") {
-    cfg.enabled = !cfg.enabled;
-    try { await api.config.set({ enabled: cfg.enabled }); } catch (e) {}
-    if (cfg.enabled) startServer(); else stopServer();
+    const enabled = !cfg.enabled;
+    cfg.enabled = enabled;
+    if (!enabled) stopServer();
+    try { await api.config.set({ enabled }); } catch (e) { warn("开关未能保存，请检查配置文件"); }
+    if (cfg.enabled && !server) startServer();
     writeStatus();
     log("开关 → " + (cfg.enabled ? "开" : "关"));
     if (cfg.enabled && !listOf(cfg.allowUsers).length && !listOf(cfg.allowGroups).length) {
@@ -551,9 +576,10 @@ async function handleMenu(id) {
   }
   if (id === "test") {
     const who = listOf(cfg.allowUsers)[0];
+    if (!cfg.enabled) { await api.notify({title:"QQ 接入",body:"接入已关闭，未发送测试消息"}); return; }
     if (!who) { try { await api.notify({ title: "QQ 接入", body: "私聊白名单是空的，没地方发测试消息" }); } catch (e) {} return; }
     const ok = await oneSend("private", who, "【QQ 接入】测试消息：这条能收到，说明发送链路通。");
-    lastSent = Date.now();
+    if (ok) lastSent = Date.now();
     lastTest = { ok: !!ok, who: who, t: Date.now() };
     writeStatus();
     try { await api.notify({ title: "QQ 接入", body: ok ? "测试消息已发到 " + who : "测试消息发送失败（看日志）" }); } catch (e) {}
@@ -578,7 +604,7 @@ module.exports = {
         const w = waiter; waiter = null;
         try { clearTimeout(w.timer); } catch (e) {}
         if (p.aborted) { warn("DSH 被打断" + (txt ? "（把已说的半句发回）" : "（没说完，跳过）")); w.resolve(txt); return; }
-        if (!txt) return;
+        if (!txt) warn("回复为空，继续下一条");
         w.resolve(txt);
         return;
       }

@@ -77,12 +77,15 @@ function simpleLoudnorm(buf, targetDb, peakDb) {
 function wavSeconds(buf) {
   try {
     if (buf.length < 44 || buf.toString("ascii", 0, 4) !== "RIFF") return 0;
+    if (buf.toString("ascii",8,12) !== "WAVE" || buf.readUInt32LE(4)+8 > buf.length) return 0;
     let pos = 12;
     let sampleRate = 0, channels = 1, bits = 16;
     while (pos + 8 <= buf.length) {
       const id = buf.toString("ascii", pos, pos + 4);
       const size = buf.readUInt32LE(pos + 4);
+      if (pos + 8 + size > buf.length) return 0;
       if (id === "fmt ") {
+        if (size < 16) return 0;
         channels = buf.readUInt16LE(pos + 10);
         sampleRate = buf.readUInt32LE(pos + 12);
         bits = buf.readUInt16LE(pos + 22);
@@ -278,15 +281,12 @@ export function createTts({ getConfig, setConfig, log }) {
         speed: body.speed_factor,
         split: body.text_split_method,
       }));
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), c.timeoutMs);
       const r = await fetch(c.endpoint + "/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
-        signal: ctl.signal,
+        signal: AbortSignal.timeout(c.timeoutMs),
       });
-      clearTimeout(timer);
       if (!r.ok) {
         lastError = "HTTP " + r.status;
         // 400 时把响应体也读出来（FastAPI 的 ValidationError 在里面）
@@ -300,7 +300,8 @@ export function createTts({ getConfig, setConfig, log }) {
       let buf = Buffer.from(ab);   // 允许被 RVC 变声结果替换
       // 按时长判断，不看字节数：坏模型返回的是 1 秒空音频，正常短句 0.5~1 秒都合法
       const sec = wavSeconds(buf);
-      if (sec > 0 && sec < 0.25) {
+      if (!(sec > 0)) throw Error("语音服务返回无效或不完整的 WAV");
+      if (sec < 0.25) {
         lastError = "音频过短（" + sec.toFixed(2) + "s / " + buf.length + "B），可能是音色模型与当前版本不兼容";
         return { ok: false, error: lastError, ms: Date.now() - t0, bytes: buf.length, seconds: sec };
       }
@@ -312,22 +313,19 @@ export function createTts({ getConfig, setConfig, log }) {
         if (!(await ensureRvc(90000))) return { ok: false, error: "RVC 没起来（TTS+RVC 要一起用，不出直出音）", ms: Date.now() - t0 };
         let converted = null;
         try {
-          const ctl2 = new AbortController();
-          const t2 = setTimeout(() => ctl2.abort(), 60000);
           const rr = await fetch(c.rvcEndpoint + "/convert", {
             method: "POST",
             headers: { "Content-Type": "application/octet-stream" },
             body: buf,
-            signal: ctl2.signal,
+            signal: AbortSignal.timeout(60000),
           });
-          clearTimeout(t2);
           if (rr.ok) converted = Buffer.from(await rr.arrayBuffer());
           else log("RVC 服务返回", rr.status);
         } catch (e) { log("RVC 变声失败", String(e && e.message || e)); }
         if (!converted || converted.length <= 60000) {
           // 再试一次（刚起来可能还没加载完）
           try {
-            const rr2 = await fetch(c.rvcEndpoint + "/convert", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf });
+            const rr2 = await fetch(c.rvcEndpoint + "/convert", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf, signal: AbortSignal.timeout(60000) });
             if (rr2.ok) { const b2 = Buffer.from(await rr2.arrayBuffer()); if (b2.length > 60000) converted = b2; }
           } catch (e) {}
         }
@@ -336,6 +334,7 @@ export function createTts({ getConfig, setConfig, log }) {
           return { ok: false, error: "RVC 变声失败（TTS+RVC 要一起用）", ms: Date.now() - t0 };
         }
         log("RVC 变声完成", converted.length + "B");
+        if (!wavSeconds(converted)) throw Error("RVC 返回无效 WAV");
         buf = converted;
         // [手册第④步] 终处理：-22 RMS / 峰值 -2
         buf = simpleLoudnorm(buf, -22, -2);
@@ -347,7 +346,7 @@ export function createTts({ getConfig, setConfig, log }) {
       return { ok: true, wav: buf, ms: lastMs, cached: false };
     } catch (e) {
       lastError = String(e && e.message || e);
-      if (/abort/i.test(lastError)) lastError = "合成超时（" + c.timeoutMs + "ms）";
+      if (/abort|timeout/i.test(lastError) || e?.name === "TimeoutError") lastError = "合成超时（" + c.timeoutMs + "ms）";
       else if (/fetch failed|ECONNREFUSED|ECONNRESET|other side closed/i.test(lastError)) lastError = "连不上 GPT-SoVITS（这台机没装或没开）";
       log("合成失败", lastError);
       return { ok: false, error: lastError, ms: Date.now() - t0 };

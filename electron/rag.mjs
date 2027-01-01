@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const MAX_FILE_BYTES = 200 * 1024;
-const CHUNK_CHARS = 420;
+const CHUNK_CHARS = 400;
 const CHUNK_OVERLAP = 80;
 
 export function tokenize(text) {
@@ -22,19 +22,29 @@ export function tokenize(text) {
 }
 
 export function chunkText(text) {
-  const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
   const chunks = [];
-  let cur = "";
-  for (const ln of lines) {
-    if (!ln.trim()) { if (cur.trim()) { chunks.push(cur.trim()); cur = ""; } continue; }
-    if ((cur + "\n" + ln).length > CHUNK_CHARS && cur.trim()) {
-      chunks.push(cur.trim());
-      cur = cur.slice(Math.max(0, cur.length - CHUNK_OVERLAP));
+  for (const paragraph of String(text || "").replace(/\r\n/g,"\n").split(/\n[ \t]*\n+/)) {
+    const clean = paragraph.trim();
+    for (let i = 0; i < clean.length; i += CHUNK_CHARS - CHUNK_OVERLAP) {
+      const piece = clean.slice(i, i + CHUNK_CHARS).trim();
+      if (piece) chunks.push(piece);
+      if (i + CHUNK_CHARS >= clean.length) break;
     }
-    cur += (cur ? "\n" : "") + ln;
   }
-  if (cur.trim()) chunks.push(cur.trim());
-  return chunks.filter((c) => c.length > 8);
+  return chunks;
+}
+
+// 缓存分词，语料变更时按新文本重算。只在本进程保留有限的片段。
+const terms = new Map();
+function counts(c) {
+  const known = terms.get(c);
+  if (known) return known;
+  const toks = tokenize(c), tf = new Map();
+  for (const t of toks) tf.set(t,(tf.get(t)||0)+1);
+  const entry = {tf, len:toks.length};
+  if (terms.size >= 4096) terms.delete(terms.keys().next().value);
+  terms.set(c, entry);
+  return entry;
 }
 
 export function collectDocs(userData, { facts = [] } = {}) {
@@ -70,10 +80,8 @@ export function ragSearch({ userData, query, facts = [], topK = 5, maxChars = 13
   const corpus = []; // { source, text, tokens:Map }
   for (const d of docs) {
     for (const c of chunkText(d.text)) {
-      const toks = tokenize(c);
-      const tf = new Map();
-      for (const t of toks) tf.set(t, (tf.get(t) || 0) + 1);
-      corpus.push({ source: d.source, text: c, tf, len: toks.length });
+      const {tf, len} = counts(c);
+      corpus.push({ source: d.source, text:c, tf, len });
     }
   }
   if (!corpus.length) return { ok: true, hits: [], ms: Date.now() - t0 };
@@ -88,7 +96,7 @@ export function ragSearch({ userData, query, facts = [], topK = 5, maxChars = 13
   for (const c of corpus) {
     let s = 0;
     for (const [t, qn] of qtf) {
-      const f = c.tf.get(t); if (!f) continue;
+      const f = c.tf.get(t) || (t.length === 1 && c.text.includes(t) ? 1 : 0); if (!f) continue;
       const idf = Math.log(1 + (N - (df.get(t) || 0) + 0.5) / ((df.get(t) || 0) + 0.5));
       s += qn * idf * (f * (k1 + 1)) / (f + k1 * (1 - b + b * c.len / avgdl));
     }
@@ -99,9 +107,14 @@ export function ragSearch({ userData, query, facts = [], topK = 5, maxChars = 13
   let used = 0;
   for (const h of scored) {
     if (hits.length >= topK) break;
-    if (used + h.text.length > maxChars && hits.length >= 1) break;
-    hits.push({ source: h.source, text: h.text.slice(0, 500), score: +h.score.toFixed(2) });
-    used += h.text.length;
+    const room = Math.floor(maxChars - used);
+    if (room <= 0) break;
+    const lower = h.text.toLowerCase();
+    const pos = qTokens.map(t => lower.indexOf(t)).find(n => n >= 0) || 0;
+    const start = Math.max(0, Math.min(pos - Math.floor(room/3), h.text.length-room));
+    const text = h.text.slice(start,start+room);
+    hits.push({ source:h.source, text, score:+h.score.toFixed(2) });
+    used += text.length;
   }
   return { ok: true, hits, ms: Date.now() - t0, corpus: corpus.length };
 }

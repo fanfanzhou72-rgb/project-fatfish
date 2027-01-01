@@ -131,6 +131,7 @@ export function openMemory(dbPath, { log = () => {} } = {}) {
 
     clearMessages() {
       const info = stClearMsg.run();
+      stDelSummary.run("chat", "main");
       return Number(info.changes);
     },
 
@@ -177,11 +178,12 @@ export function openMemory(dbPath, { log = () => {} } = {}) {
       let t = "";
       try { t = fs.readFileSync(f, "utf8"); } catch { return { key, text: "", chars: 0 }; }
       const chars = t.length;
+      const stamp = Math.trunc(fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs || 0);
       const lim = Math.max(200, Math.floor(limit) || 1500);
       if (chars > lim) {
         t = t.slice(0, lim) + "\n…（今天还有 " + (chars - lim) + " 字没读）";
       }
-      return { key, text: t, chars };
+      return { key, text: t, chars, stamp };
     },
 
     /**
@@ -211,7 +213,7 @@ export function openMemory(dbPath, { log = () => {} } = {}) {
       const diary = api.recentDiary(diaryChars);
       const diarySm = api.getSummary("diary", diary.key);
       // 有摘要就用摘要，不再塞截断版 —— 两个都放等于同一件事说两遍，白烧 1500 字
-      if (diarySm && diarySm.content) {
+      if (diarySm && diarySm.content && diary.stamp && diarySm.to === diary.stamp && diarySm.from === diary.chars) {
         parts.push("\n\n# 今天的事（摘要，日期 " + diary.key + "）\n" + diarySm.content);
       } else if (diary.text) {
         parts.push("\n\n# 今天的事（你自己记的，日期 " + diary.key + "）\n" + diary.text);
@@ -228,7 +230,7 @@ export function openMemory(dbPath, { log = () => {} } = {}) {
       // L3：最近若干轮原文
       const hasSummary = !!(chatSm && chatSm.content);
       const l3Turns = hasSummary ? 4 : Math.max(1, Math.floor(turns) || 8);
-      const recent = api.recentMessages(l3Turns * 2);
+      const recent = hasSummary ? api.recentMessages(48).filter(m => m.id > chatSm.to) : api.recentMessages(l3Turns * 2);
       for (const m of recent) {
         // 只放 user / assistant：历史里不该出现 system
         if (m.role !== "user" && m.role !== "assistant") continue;
@@ -331,6 +333,7 @@ export async function summarizeChat(api, { ask, log = () => {}, keepRecent = 8 }
 
   const from = prev ? prev.from : batch[0].id;
   const to = batch[batch.length - 1].id;
+  if (!api.messagesAfter(to - 1).some(m => m.id === to)) return { skipped: "对话已清空" };
   api.saveSummary({ kind: "chat", key: "main", content: merged, from, to });
   log("[memory] 对话摘要", batch.length + " 条 → " + merged.length + " 字");
   return { ok: true, from, to, chars: merged.length, batched: batch.length };
@@ -369,7 +372,7 @@ export async function summarizeDiary(api, { ask, log = () => {}, limit = 1500 } 
   const content = pickSummaryText(r).slice(0, 900);
   if (!content) return { skipped: "摘要为空", raw: JSON.stringify(r || {}).slice(0, 200) };
 
-  api.saveSummary({ kind: "diary", key: d.key, content, from: 0, to: 0 });
+  api.saveSummary({ kind: "diary", key: d.key, content, from: d.chars, to: d.stamp });
   log("[memory] 日记摘要", d.key, d.chars + " 字 → " + content.length + " 字");
   return { ok: true, key: d.key, chars: content.length, srcChars: d.chars };
 }

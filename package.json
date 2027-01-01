@@ -1,7 +1,7 @@
 {
   "name": "desk-pet",
   "productName": "Project Fatfish",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Project Fatfish 肥鱼计划 · Live2D 桌面宠物 · 透明窗口 · 头部追踪 · Agent 内核",
   "main": "electron/main.js",
   "type": "module",
@@ -28,6 +28,8 @@
       "!dist/assets/*.bak*",
       "electron/**/*",
       "!electron/**/*.bak*",
+      "!electron/**/*.sdk-version",
+      "!electron/**/*.broken-*",
       "plugins/**/*",
       "node_modules/**/*",
       "package.json",

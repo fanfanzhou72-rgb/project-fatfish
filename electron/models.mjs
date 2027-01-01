@@ -85,7 +85,7 @@ function dirSize(dir) {
 /** 读 model3.json 里登记的贴图，附实际像素尺寸（验收要看两档差异） */
 function readTextures(dir, entry) {
   try {
-    const j = JSON.parse(fs.readFileSync(path.join(dir, entry), "utf8"));
+    const j = JSON.parse(fs.readFileSync(path.join(dir, entry), "utf8").replace(/^\uFEFF/, ""));
     const arr = (j.FileReferences && j.FileReferences.Textures) || [];
     return arr.map((rel) => {
       const fp = path.join(dir, String(rel));
@@ -126,13 +126,23 @@ export function inspectDir(dir) {
   catch (e) { out.error = "目录读不出来: " + String(e); return out; }
 
   const m3 = names.filter((n) => n.toLowerCase().endsWith(".model3.json")).sort((a, b) => a.length - b.length);
-  const mocs = names.filter((n) => n.toLowerCase().endsWith(".moc3"));
   if (!m3.length) { out.error = "目录里没有 .model3.json"; return out; }
-  if (!mocs.length) { out.error = "目录里没有 .moc3"; return out; }
-
   out.entry = m3[0];
-  out.moc3 = mocs[0];
-  const m = checkMoc3(path.join(dir, mocs[0]));
+  let refs;
+  try { refs = JSON.parse(fs.readFileSync(path.join(dir,out.entry),"utf8").replace(/^\uFEFF/,"")).FileReferences; }
+  catch { out.error = "模型入口 JSON 无法解析"; return out; }
+  const validFile = rel => {
+    if (typeof rel !== "string" || !rel.trim()) return false;
+    const abs = path.resolve(dir,rel);
+    try { return abs.startsWith(path.resolve(dir) + path.sep) && fs.statSync(abs).isFile() && fs.statSync(abs).size > 0; }
+    catch { return false; }
+  };
+  if (!validFile(refs?.Moc)) { out.error = "入口引用的 .moc3 不存在"; return out; }
+  if (!Array.isArray(refs.Textures) || !refs.Textures.length || !refs.Textures.every(validFile)) {
+    out.error = "模型贴图缺失或为空，请检查入口中的 Textures"; return out;
+  }
+  out.moc3 = refs.Moc;
+  const m = checkMoc3(path.join(dir, out.moc3));
   out.moc3Version = m.version;
   if (!m.ok) { out.error = m.error; return out; }
 

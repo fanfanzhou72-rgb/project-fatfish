@@ -186,6 +186,9 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     var d = deriveStatus(qq);
     var qs = null; try { qs = await P.qqStatus(); } catch (e) {}
     var rs = (qs && qs.ok && qs.status) ? qs.status : null;   // 实时状态（插件写的 json）；没有就退回日志解析
+    if (!p || !p.enabled || !running || (rs && !(Date.now() - Number(rs.ts) < 90000))) {
+      rs = null; d = {}; S.wasOnline = null;
+    }
     if (rs) {
       if (S.wasOnline === true && rs.onebotOk === false) toast('NapCat 掉线了 —— ' + (rs.lastErr || '连不上'));
       S.wasOnline = !!rs.onebotOk;
@@ -242,6 +245,9 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
       if (a === 'refresh' || a === 'reload') { S.dirty = false; await load(); if (a === 'reload') toast('已重新读取配置'); return; }
       if (a === 'menu') { b.disabled = true; await menuAct(b.getAttribute('data-label')); b.disabled = false; return; }
       if (a === 'save') {
+        S.dirty = true;
+        var port = Number($('f-port').value);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) { toast('端口应为 1 至 65535 之间的整数'); return; }
         var patch = {
           enabled: !!$('f-enabled').checked,
           port: Number($('f-port').value) || 8081,
@@ -252,7 +258,8 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
           groupRequireAt: !!$('f-at').checked
         };
         var r = await P.setConfig('qq-bridge', patch);
-        S.cfg = (r && r.config) || patch; S.dirty = false;
+        if (!r || !r.ok) { S.dirty = true; toast('保存失败：' + ((r && r.error) || '请检查配置')); return; }
+        S.cfg = r.config || patch; S.dirty = false;
         toast('配置已保存，正在让插件重读…');
         await menuAct('重读配置');
         await load();

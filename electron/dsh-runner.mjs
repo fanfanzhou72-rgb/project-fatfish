@@ -174,7 +174,8 @@ export function checkRuntime() {
  * @param {Function} [o.log]
  * @returns {Promise<{ok:boolean, reply:string, ms:number, error?:string}>}
  */
-export function runViaDsh(text, { apiKey, home, sessionId, freshSession = false, timeoutMs = DEFAULT_TIMEOUT_MS, log = () => {}, onDelta, onStatus, mood = null, stickerBlock = "", ragBlock = "", fg = null } = {}) {
+export function runViaDsh(text, { apiKey, home, sessionId, signal, persistSession = true, freshSession = false, timeoutMs = DEFAULT_TIMEOUT_MS, log = () => {}, onDelta, onStatus, mood = null, stickerBlock = "", ragBlock = "", fg = null } = {}) {
+  if (signal?.aborted) return Promise.resolve({ok:false, aborted:true});
   const rt = checkRuntime();
   if (!rt.ok) {
     return Promise.resolve({ ok: false, reply: "", ms: 0, error: "内置 Agent 缺文件：" + rt.missing.join("、") });
@@ -312,9 +313,12 @@ export function runViaDsh(text, { apiKey, home, sessionId, freshSession = false,
     const IDLE_LIMIT_MS = 90 * 1000;
     let lastEventAt = Date.now();
 
+    const cancel = () => done({ok:false, aborted:true, reply:"", ms:Date.now()-t0});
     const done = (r) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
+      signal?.removeEventListener("abort",cancel);
       try { clearInterval(idleTimer); } catch {}
       try { child.kill(); } catch {}
       resolve(r);
@@ -337,6 +341,7 @@ export function runViaDsh(text, { apiKey, home, sessionId, freshSession = false,
 
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (chunk) => {
+      if (settled) return;
       buf += chunk;
       let nl;
       while ((nl = buf.indexOf("\n")) >= 0) {
@@ -349,6 +354,7 @@ export function runViaDsh(text, { apiKey, home, sessionId, freshSession = false,
 
         if (ev.type === "session" && ev.sessionId) {
           gotSession = String(ev.sessionId);
+          if (!persistSession) continue;
           // 第一次拿到就存，之后所有调用都复用它 —— 这就是「记得住昨天」
           try {
             fs.mkdirSync(home, { recursive: true });
@@ -389,7 +395,10 @@ export function runViaDsh(text, { apiKey, home, sessionId, freshSession = false,
       done({ ok: false, reply: "", ms: Date.now() - t0, error: "起不来：" + String((e && e.message) || e).slice(0, 200) });
     });
 
-    child.on("exit", (code) => {
+    signal?.addEventListener("abort", cancel, {once:true});
+    if (signal?.aborted) cancel();
+    child.on("close", (code) => {
+      if (settled) return;
       clearTimeout(timer);
       const ms = Date.now() - t0;
       const reply = (finalText || streamed || "").trim();
@@ -422,7 +431,7 @@ export function runViaDsh(text, { apiKey, home, sessionId, freshSession = false,
       // 处理方式和「不存在」一样：丢掉它，让 DSH 开新的。
       const isSessionLocked = /already owned by an active write handle/i.test(String(err));
 
-      if ((isSessionMissing || isSessionLocked) && sid) {
+      if (persistSession && (isSessionMissing || isSessionLocked) && sid) {
         badSessionIds.add(sid);
         log(isSessionLocked ? "[dsh] 会话被占用，丢掉换新的" : "[dsh] 记下不存在的会话", sid);
         // 只有这个 id 就是 session.txt 里记的那个，才清空（不然预热/别的 sid 会把主会话抹掉）

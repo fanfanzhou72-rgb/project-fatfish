@@ -304,15 +304,23 @@ function makeSay({ getWin, log }) {
 /** config：每个插件一段自己的配置，落在 %APPDATA%\大肥鱼桌宠\plugin-config.json 的 [id] 上 */
 function makeConfig(log) {
   const file = () => path.join(app.getPath("userData"), "plugin-config.json");
-  const readAll = () => {
+  const readAll = (strict = false) => {
     try {
-      const j = JSON.parse(fs.readFileSync(file(), "utf8"));
-      return j && typeof j === "object" ? j : {};
-    } catch { return {}; }
+      const j = JSON.parse(fs.readFileSync(file(), "utf8").replace(/^\uFEFF/, ""));
+      if (!j || typeof j !== "object" || Array.isArray(j)) throw Error("配置格式错误");
+      return j;
+    } catch (e) {
+      if (strict && e.code !== "ENOENT") throw Error("插件配置读取失败，已保留原文件");
+      return {};
+    }
   };
   const writeAll = (o) => {
     fs.mkdirSync(path.dirname(file()), { recursive: true });
-    fs.writeFileSync(file(), JSON.stringify(o, null, 2));
+    const tmp = file() + ".tmp-" + process.pid;
+    try {
+      fs.writeFileSync(tmp, JSON.stringify(o, null, 2), {encoding:"utf8", flush:true});
+      fs.renameSync(tmp, file());
+    } finally { try { fs.unlinkSync(tmp); } catch {} }
   };
   return {
     file,
@@ -321,7 +329,8 @@ function makeConfig(log) {
       return all[id] && typeof all[id] === "object" ? all[id] : {};
     },
     set: (id, patch) => {
-      const all = readAll();
+      const all = readAll(true);
+      if (id === "qq-bridge" && patch.port != null && (!Number.isInteger(Number(patch.port)) || Number(patch.port)<1 || Number(patch.port)>65535)) throw Error("端口无效");
       const cur = all[id] && typeof all[id] === "object" ? all[id] : {};
       const next = { ...cur, ...patch };
       delete next.__proto__;
@@ -329,7 +338,7 @@ function makeConfig(log) {
       if (J && J.length > MAX_CONFIG_BYTES) throw err("ETOOBIG", "配置超过 " + MAX_CONFIG_BYTES + " 字节");
       all[id] = next;
       writeAll(all);
-      log("[plugins]", "配置落盘", id, J.slice(0, 200));
+      log("[plugins]", "配置落盘", id);
       return next;
     },
   };

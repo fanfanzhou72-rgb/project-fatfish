@@ -640,7 +640,7 @@ function vPlugins(){
     var acts = actsFor(p).map(function(a){
       return '<button class="ff-btn" data-act="leaf" data-id="' + esc(a.id) + '" data-name="' + esc(a.label) + '">' + esc(a.label) + '</button>';
     }).join('');
-    return '<div class="ff-tile"><h4>' + esc(p.name || p.id) + '<span class="ver">v' + esc(p.version || '') + '</span>'
+    return '<div class="ff-tile"><h4>' + esc(p.name || p.id) + '<span class="ver">v' + esc(p.version || '') + (p.builtin ? ' · 内置' : ' · 用户版') + (p.builtinVersion ? '（内置 v' + esc(p.builtinVersion) + ' 未加载）' : '') + '</span>'
       + '<span class="ff-chip ' + (p.enabled ? 'ok' : 'off') + '">' + esc(p.statusText || p.status || (p.enabled ? '已启用' : '已停用')) + '</span></h4>'
       + '<div class="s">' + esc((p.description || '').slice(0, 80)) + (p.error ? '<br><span style="color:#ffb3b3">' + esc(String(p.error).slice(0, 60)) + '</span>' : '') + '</div>'
       + (acts ? '<div class="a">' + acts + '</div>' : '')

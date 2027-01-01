@@ -48,10 +48,9 @@ export function register(ctx) {
 
   const step = (dir) => {
     const cur = Number(ctx.getCfg().scale) || 1;
-    let i = STEPS.findIndex((v) => v >= cur - 0.001);
-    if (i < 0) i = STEPS.indexOf(1);
-    i = Math.max(0, Math.min(STEPS.length - 1, i + (dir > 0 ? 1 : -1)));
-    return apply(STEPS[i]);
+    const next = dir > 0 ? STEPS.find(v => v > cur + 0.001)
+      : STEPS.findLast(v => v < cur - 0.001);
+    return apply(next ?? cur);
   };
 
   ipcMain.handle("size:get", () => get());

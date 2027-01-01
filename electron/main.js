@@ -162,12 +162,12 @@ setInterval(function () { try { moodTick(); } catch (e) {} }, 60000);
 function initConfig() {
   CFG_PATH = path.join(app.getPath("userData"), "desk-pet.json");
   try {
-    Object.assign(cfg, JSON.parse(fs.readFileSync(CFG_PATH, "utf8")));
+    Object.assign(cfg, JSON.parse(fs.readFileSync(CFG_PATH, "utf8").replace(/^\uFEFF/, "")));
     cfg.face = normalizeFace(cfg.face);
     cfg.physics = normalizePhysicsCfg(cfg.physics);   // 老 cfg 没有这一段 / 字段被手改坏都能回到合法值
     cfg.mood = normalizeMood(cfg.mood);
     uiState = normalizeFace(cfg.face);
-    console.log("[pet-main] 读取配置", CFG_PATH, "->", JSON.stringify(cfg));
+    console.log("[pet-main] 已读取桌宠配置");
   } catch {
     console.log("[pet-main] 没有历史配置，用默认位置", CFG_PATH);
   }
@@ -1355,7 +1355,7 @@ ipcMain.handle("menu:click-html", (_e, id) => {
       const r = clickHtmlMenu(id);
       // 菜单关掉后交回 hover 逻辑（延时一帧，避开这次的点击事件）
       htmlMenuOpen = false;
-      setTimeout(() => { try { invalidatePointer(); } catch {} }, 60);
+      setTimeout(invalidatePointerSafe, 60);
       return r;
     });   // 菜单关闭，恢复穿透控制
 
@@ -1380,7 +1380,6 @@ function menuTemplate() {
     send: sendCommand,
     applyModel,
     importModel,
-    reloadModel,
     log: (...a) => console.log("[pet-main]", ...a),
     // 尺寸：必须在这里暴露，否则 menu.mjs 里的 ctx.setScale 是 undefined，
     // 点击会被 try/catch 吞掉 —— 表现就是"菜单点了没反应"。
@@ -1512,7 +1511,7 @@ function menuTemplate() {
       ctx.log("[tts] 设置", JSON.stringify(patch));
       return c;
     },
-    ttsStartServices: () => ctx.ttsStartServices && ctx.ttsStartServices(),
+
     ttsToggle: (on) => {
       const c = ctx.tts && ctx.tts.setConfig({ enabled: !!on });
       ctx.log("[tts] 朗读开关 →", on ? "开" : "关");
@@ -1733,16 +1732,6 @@ function ensureVoiceSample() {
       }
     }
     return "";
-    // eslint-disable-next-line no-unreachable
-    const dst = "";
-    for (const src of candidates) {
-      if (src && fs.existsSync(src)) {
-        fs.mkdirSync(path.dirname(dst), { recursive: true });
-        fs.copyFileSync(src, dst);
-        console.log("[pet-main] 音色样本已释放到", dst);
-        return dst;
-      }
-    }
   } catch (e) {
     console.log("[pet-main] 释放音色样本失败", String(e));
   }
@@ -1792,15 +1781,14 @@ function autoStartVoice() {
     const c = cfg.tts || {};
     if (!c.enabled) { console.log("[tts] 自动启动跳过：朗读开关是关的"); return; }
     const paths = ttsPaths();
-    if (!fs.existsSync(paths.sovitsPython)) { console.log("[tts] 自动启动跳过：没找到", paths.sovitsPython); return; }
+    const canStartTts = fs.existsSync(paths.sovitsPython);
     const up = (port) => new Promise((res) => {
       const sock = nodeNet.connect({ host: "127.0.0.1", port }, () => { sock.destroy(); res(true); });
       sock.on("error", () => res(false));
       sock.setTimeout(1200, () => { sock.destroy(); res(false); });
     });
     up(9880).then(async (ok) => {
-      if (ok) { console.log("[tts] 自动启动：9880 已在线，不动"); return; }
-      try {
+      if (!ok && canStartTts) try {
         const ch = spawn(paths.sovitsPython, ["-I", "api_v2.py", "-a", "127.0.0.1", "-p", "9880"], { cwd: paths.sovitsDir, detached: true, stdio: "ignore", windowsHide: true });
         ch.unref();
         console.log("[tts] 自动启动 GPT-SoVITS（PID " + ch.pid + "），约 20~45 秒加载模型");
@@ -1961,6 +1949,7 @@ async function autoUpdateCheckSilent() {
 
 async function checkUpdateManual() {
   if (updateBusy) return;
+  updateBusy = true;
   try {
     const { checkUpdate } = await import("./updater.mjs");
     let info;
@@ -1980,7 +1969,6 @@ async function checkUpdateManual() {
       buttons: ["立即更新", "稍后"], defaultId: 0, cancelId: 1, noLink: true,
     });
     if (r.response !== 0) return;
-    updateBusy = true;
     try {
       const { downloadUpdate, runInstaller } = await import("./updater.mjs");
       let lastN = 0;
@@ -1992,14 +1980,13 @@ async function checkUpdateManual() {
       try { if (win && !win.isDestroyed()) win.setProgressBar(-1); } catch (e) {}
       const r2 = await dialog.showMessageBox({ type: "info", title: "更新已下载", message: "现在安装并重启？", buttons: ["安装并重启", "稍后"], defaultId: 0, cancelId: 1, noLink: true });
       if (r2.response !== 0) return;
-      try { if (win && !win.isDestroyed()) win.hide(); } catch (e) {}
       await runInstaller(exe);
       try { app.relaunch(); } catch (e) {}
       app.exit(0);
-    } finally { updateBusy = false; }
+    } finally { try { if (win && !win.isDestroyed()) win.setProgressBar(-1); } catch {} }
   } catch (e) {
     try { await dialog.showMessageBox({ type: "warning", title: "更新失败", message: String((e && e.message) || e) }); } catch (x) {}
-  }
+  } finally { updateBusy = false; }
 }
 
 // ---- 贴桌面层（HWND_BOTTOM）+ 固定位置 ----

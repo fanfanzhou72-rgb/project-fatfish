@@ -40,7 +40,7 @@ export function normalizePhysics(raw) {
   return {
     // 注意：不能写成 r.mode === "legacy" ? ... : "bridge"，那样空配置会永远落到 bridge，
     // 默认值形同虚设（之前手抖就是因为这个：主进程把 bridge 下发了下去）。
-    mode: (r.mode ?? PHYSICS_DEFAULTS.mode) === "legacy" ? "legacy" : "bridge",
+    mode: r.mode === "bridge" ? "bridge" : PHYSICS_DEFAULTS.mode,
     fps,
     strength: r.strength == null ? PHYSICS_DEFAULTS.strength : slider(r.strength, PHYSICS_DEFAULTS.strength),
     wind: r.wind == null ? PHYSICS_DEFAULTS.wind : slider(r.wind, PHYSICS_DEFAULTS.wind),

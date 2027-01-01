@@ -113,7 +113,8 @@ export function appendMemory(userDataDir, name, text, { dated = true } = {}) {
   try {
     fs.mkdirSync(path.dirname(r.abs), { recursive: true });
     if (!fs.existsSync(r.abs)) fs.writeFileSync(r.abs, TEMPLATES[r.label] || "# " + r.label + "\n\n", "utf8");
-    fs.appendFileSync(r.abs, prefix + line + "\n", "utf8");
+    const tail = fs.readFileSync(r.abs, "utf8");
+    fs.appendFileSync(r.abs, (tail && !tail.endsWith("\n") ? "\n" : "") + prefix + line + "\n", "utf8");
     return { ok: true, label: r.label, file: MEMORY_FILES[r.label].rel, line: prefix + line };
   } catch (e) {
     return { ok: false, error: "写不进：" + String((e && e.message) || e) };

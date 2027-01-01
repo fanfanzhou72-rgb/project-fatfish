@@ -1112,6 +1112,14 @@ export function register(ctx) {
   };
 
   let chatBusyNow = false;
+  let activeChat = null;
+  const stopWords = /^(停|别做了|不用了|够了|停下|取消|stop|算了)[。!！?？\s]*$/i;
+  function abortChat() {
+    if (!activeChat) return llm.abort();
+    activeChat.abort();
+    llm.abort();
+    return true;
+  }
   const endChat = () => { chatBusyNow = false; try { ctx.setActivity("chat", false); ctx.applyFps("chat:end"); } catch (e) {} };
 
   async function runChat(evt, { id, text: _text, image, images }) {
@@ -1124,8 +1132,18 @@ export function register(ctx) {
       if (channel === "chat:done") { try { ctx.moodBump && ctx.moodBump("chat"); } catch (e) {} }
     };
     // 聊天互斥：DSH 路径不经过 llm.busy，所以自己占位（否则两条消息同时跑 / 抢同一个 DSH 会话）
+    if (chatBusyNow && stopWords.test(text.trim())) {
+      abortChat();
+      send("chat:done", { id, aborted: true, text: "" });
+      return;
+    }
     if (chatBusyNow) { send("chat:error", { id, code: "BUSY", message: "上一条还在回，等它说完～" }); return; }
     chatBusyNow = true;
+    const controller = activeChat = new AbortController();
+    const ensureActive = () => {
+      if (controller.signal.aborted) throw Object.assign(Error("已取消"), { code: "ABORTED" });
+    };
+    try {
 
     // 看图：用户发了图 → 云端视觉先看一眼，把描述拼进 text（场景窗=私聊，发来就看）
     const picList = [];
@@ -1145,18 +1163,17 @@ export function register(ctx) {
     }
     if (!text) text = "（发了一张图）";
 
+    ensureActive();
     const s = settings();
-    if (!s.apiKey) {
+    if (!s.apiKey && !String(ctx.getCfg()?.dsh?.apiKey || "").trim()) {
       send("chat:error", { id, code: "NO_KEY", message: friendly({ code: "NO_KEY" }) });
       log("没有 API Key，跳过请求", id);
-      endChat();
       return;
     }
     // 上一条还在跑就别让这条进记忆：否则历史里会堆一串没人回的用户消息
     if (llm.isBusy()) {
       send("chat:error", { id, code: "BUSY", message: friendly({ code: "BUSY" }) });
       log("上一条还在跑，拒掉这条", id);
-      endChat();
       return;
     }
 
@@ -1218,6 +1235,7 @@ export function register(ctx) {
       if (pft && messages[0] && messages[0].role === "system") messages[0].content = "# 额外设定（优先级最高）\n" + pft + "\n\n" + messages[0].content;
     } catch (e) {}
 
+    let ragBlock = "";
     // ---- RAG 记忆检索：按他这句话去知识库（记忆文件夹/日记/档案/人设/facts）里捞相关片段 ----
     try {
       if (messages[0] && messages[0].role === "system") {
@@ -1225,6 +1243,7 @@ export function register(ctx) {
         if (rq) {
           const rr = ragSearch({ userData: app.getPath("userData"), query: rq, facts: m ? m.getFacts() : [], topK: 5 });
           const rl = ragLine(rr.hits || []);
+          ragBlock = rl;
           try { fs.appendFileSync(path.join(app.getPath("userData"), "rag.log"), new Date().toISOString() + " [chat] q=" + rq.slice(0, 50) + " hits=" + (rr.hits || []).length + " corpus=" + rr.corpus + " ms=" + rr.ms + "\n"); } catch (e0) {}
           if (rl) { messages[0].content += rl; log("[rag] 命中 " + (rr.hits || []).length + " 条 / " + rr.corpus + " 块 · " + rr.ms + "ms"); }
         }
@@ -1272,8 +1291,7 @@ export function register(ctx) {
     // ==========================================================================
     try {
       let intent;
-      const STOP_RE = /^(停|别做了|不用了|够了|停下|取消|stop|算了)[。!！?？\s]*$/i;
-      if (STOP_RE.test(String(text || "").trim())) {
+      if (stopWords.test(String(text || "").trim())) {
         intent = { action: "stop", args: {} };
         log("[intent] 全程 DSH · 但这是「停」→ stop");
       } else {
@@ -1292,7 +1310,6 @@ export function register(ctx) {
           appendChatDiary(text, reply, false);
           send("chat:done", { id, text: reply, emotion: null, usage: null, model: s.model, attempts: 1, ms: Date.now() - t0 });
           log("用户喊停");
-          endChat();
           return;
         }
 
@@ -1304,23 +1321,14 @@ export function register(ctx) {
           log("交给内置 DSH");
           const dshHome = path.join(app.getPath("userData"), "dsh-home");
           const dshCfg = (ctx.getCfg() && ctx.getCfg().dsh) || {};
-          // ---- RAG 记忆检索（DSH 路）：按他这句话去知识库捞相关片段，拼进 DSH 的 prompt ----
-          let ragBlock = "";
-          try {
-            const rq = String((typeof userRawText !== "undefined" && userRawText) || text || "").trim();
-            if (rq) {
-              const mmr = memory();
-              const rr = ragSearch({ userData: app.getPath("userData"), query: rq, facts: mmr ? mmr.getFacts() : [], topK: 5 });
-              ragBlock = ragLine(rr.hits || []);
-              try { fs.appendFileSync(path.join(app.getPath("userData"), "rag.log"), new Date().toISOString() + " [dsh] q=" + rq.slice(0, 50) + " hits=" + (rr.hits || []).length + " corpus=" + rr.corpus + " ms=" + rr.ms + "\n"); } catch (e0) {}
-              if (ragBlock) log("[rag] 命中 " + (rr.hits || []).length + " 条 / " + rr.corpus + " 块 · " + rr.ms + "ms");
-            }
-          } catch (e) { log("[rag] 失败 " + String((e && e.message) || e)); }
+          // 复用本轮共享记忆，避免再次扫描同一批文件。
           // 内容审查是概率性的，重试最多 2 次（共 3 次机会）
           let dr;
           let lastDeltaSent = false;
           for (let attempt = 1; attempt <= 3; attempt++) {
+            ensureActive();
             dr = await runViaDsh(text, {
+              signal: controller.signal,
               stickerBlock,
               ragBlock,
               fg: ctx.getForeground ? ctx.getForeground() : null,
@@ -1345,6 +1353,7 @@ export function register(ctx) {
                 ? (d) => { lastDeltaSent = true; send("chat:chunk", { id, delta: d }); }
                 : undefined,
             });
+            ensureActive();
             if (dr.ok || !dr.retryable) break;
 
             if (dr.pathMismatch) {
@@ -1391,7 +1400,6 @@ export function register(ctx) {
           kickSummaries(s, m);
           send("chat:done", { id, text: reply, emotion: null, usage: null, model: s.model, attempts: 1, ms: Date.now() - t0, images: sceneImages2.length ? sceneImages2 : undefined });
           log("DSH 完成", dr.ok ? "ok" : "失败", Math.round(dr.ms) + "ms");
-          endChat();
           return;
         }
 
@@ -1407,13 +1415,13 @@ export function register(ctx) {
             appendChatDiary(text, reply, false);
             send("chat:done", { id, text: reply, emotion: null, usage: null, model: s.model, attempts: 1, ms: Date.now() - t0 });
             log("动作完成，直接回话", reply.slice(0, 40));
-            endChat();
             return;
           }
         }
       }
     } catch (e) {
       const msg = String(e && e.message ? e.message : e);
+      ensureActive();
       actionLog("[intent] 失败", msg);
       log("意图识别失败（跳过，按普通聊天处理）", msg);
     }
@@ -1474,7 +1482,16 @@ export function register(ctx) {
         send("chat:error", { id, code, message, partial: acc || "" });
         log("请求失败", id, "·", code, "·", message);
       }
+    }
+    } catch (error) {
+      if (controller.signal.aborted) {
+        send("chat:done", {id, text:"", aborted:true});
+      } else {
+        log("聊天未完成", error?.code || "CHAT_FAILED");
+        send("chat:error", {id, code:error?.code || "CHAT_FAILED", message:"本次对话未完成，请检查存储和服务状态后重试。"});
+      }
     } finally {
+      activeChat = null;
       endChat();
     }
   }
@@ -1490,7 +1507,7 @@ export function register(ctx) {
   });
 
   ipcMain.on("chat:abort", () => {
-    const ok = llm.abort();
+    const ok = abortChat();
     log("chat:abort", ok ? "已下发中止" : "当前没有在跑的请求");
   });
 
@@ -1557,7 +1574,7 @@ export function register(ctx) {
       const fakeEvt = { sender: { isDestroyed: () => false, send: (ch, data) => { try { sink(ch, data); } catch (e) {} } } };
       void runChat(fakeEvt, p);
     },
-    abort: () => llm.abort(),
+    abort: abortChat,
   };
 
   // ---- 自测入口：PET_SELFTEST_CHAT=<文本> 启动后自动灌一条消息，走完整 runChat 链路 ----
@@ -1638,6 +1655,7 @@ export function register(ctx) {
         apiKey: key,
         home,
         sessionId: sid,
+        persistSession: false,
         freshSession: fresh,
         log: warmLog,
         timeoutMs: 180000,

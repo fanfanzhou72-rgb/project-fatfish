@@ -574,7 +574,10 @@ export function makeHooks({ log = () => {} } = {}) {
     },
 
     /** 系统空闲时长（毫秒），-1 表示拿不到 */
-    idleMs: async () => ({ ok: true, idleMs: getIdleMs() }),
+    idleMs: async () => {
+      try { return { ok:true, idleMs: powerMonitor.getSystemIdleTime() * 1000 }; }
+      catch { return { ok:false, idleMs:-1 }; }
+    },
 
     screenInfo: async () => ({
       ok: true,

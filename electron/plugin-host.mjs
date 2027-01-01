@@ -15,6 +15,7 @@
 // 合在一个文件里是为了不往 electron/ 加第二个入口文件；worker 就是本文件的另一半。
 
 import path from "node:path";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -317,6 +318,24 @@ export function createPluginHost(options = {}) {
         }
         const id = v.manifest.id;
         if (seen.has(id)) {
+          const first = found.find(entry => entry.manifest.id === id);
+          if (di > 0 && first && !first.builtin) {
+            // 只迁移已知的旧版未修改副本。保留磁盘文件和用户改过的插件。
+            if (id === "qq-bridge" && first.manifest.version === "1.0.0" && v.manifest.version !== "1.0.0") {
+              try {
+                const hash = createHash("sha256").update(fs.readFileSync(first.manifest.mainAbs)).digest("hex");
+                if (hash === "1f1417f98ee59693f0ea1dd8d7a96dcd435420081fabc8f1a7b31b2b956fb97a") {
+                  Object.assign(first, {dir,manifest:v.manifest,builtin:true});
+                  hostLog("info", "旧版 QQ 接入已由新版内置插件接管，用户文件保留");
+                  continue;
+                }
+              } catch {}
+            }
+            // 用户安装的副本优先，同源同版本的内置副本不再作为加载失败。
+            first.builtinVersion = v.manifest.version;
+            hostLog("info", id + " 使用用户版 " + first.manifest.version + "，内置版 " + v.manifest.version + " 未加载");
+            continue;
+          }
           invalid.push({ dir, id, errors: ['id "' + id + '" 跟前面的插件撞了（id 必须全局唯一）'] });
           hostLog("error", "插件 " + ent.name + " 的 id=" + id + " 跟前面的撞了，整个跳过");
           continue;
@@ -345,6 +364,7 @@ export function createPluginHost(options = {}) {
       const prev = plugins.get(id);
       const st = state[id] && typeof state[id] === "object" ? state[id] : {};
       if (prev) {
+        prev.builtinVersion = f.builtinVersion || "";
         // 目录 / 版本变了：先卸掉旧的
         if (prev.dir !== f.dir || prev.manifest.version !== f.manifest.version || prev.manifest.main !== f.manifest.main) {
           hostLog("info", "插件 " + id + " 的 manifest 变了（" + prev.manifest.version + " -> " + f.manifest.version + "），重新加载");
@@ -356,6 +376,7 @@ export function createPluginHost(options = {}) {
         id,
         dir: f.dir,
         builtin: f.builtin,
+        builtinVersion: f.builtinVersion || "",
         manifest: f.manifest,
         status: STATUS.DISCOVERED,
         enabled: st.enabled === undefined ? true : !!st.enabled,
@@ -899,6 +920,7 @@ export function createPluginHost(options = {}) {
       author: rec.manifest.author,
       dir: rec.dir,
       builtin: !!rec.builtin,
+      builtinVersion: rec.builtinVersion,
       builtinLabel: rec.builtin ? "随程序分发的示例（只读）" : "",
       main: rec.manifest.main,
       permissions: rec.manifest.permissions.slice(),

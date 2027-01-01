@@ -73,7 +73,7 @@ const toNum = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // [[emo:开心:0.8]] —— 标签允许中文/英文/下划线，强度允许 0.8 或 80%
-const SENTINEL_RE = /\[\[\s*emo\s*:\s*([^:\]]+?)\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*%?\s*\]\]/i;
+const SENTINEL_RE = /\[\[\s*emo\s*:\s*([^:\]]+?)\s*:\s*([0-9]+(?:\.[0-9]+)?\s*%?)\s*\]\]/i;
 
 function normTag(raw) {
   const t = String(raw || "").trim();
@@ -85,7 +85,7 @@ function normIntensity(raw) {
   const isPct = /%$/.test(s.trim()) || Number(s) > 1;
   const n = Number(s.replace("%", ""));
   if (!Number.isFinite(n)) return 0.6;
-  const v = isPct && n > 1 ? n / 100 : n;
+  const v = isPct ? n / 100 : n;
   return Math.round(clamp(v, 0, 1) * 100) / 100;
 }
 
@@ -281,7 +281,7 @@ export function createLlm({ getConfig = () => ({}), log = () => {}, limits = {} 
     });
     let text = "";
     let usage = null;
-    let finished = false;
+    let finished = false, finishReason = "";
 
     try {
       arm(L.firstByteIdleMs, "first-byte");
@@ -325,6 +325,7 @@ export function createLlm({ getConfig = () => ({}), log = () => {}, limits = {} 
         if (obj && obj.error) throw new LlmError("UPSTREAM", errText(JSON.stringify(obj)));
         if (obj && obj.usage) usage = obj.usage;
         const fr = obj && obj.choices && obj.choices[0] && obj.choices[0].finish_reason;
+        if (fr) finishReason = fr;
         if (fr) log("[llm] finish_reason=" + fr, "已出 " + text.length + " 字");
         const delta = obj && obj.choices && obj.choices[0] && obj.choices[0].delta;
         if (!delta) return;
@@ -349,12 +350,16 @@ export function createLlm({ getConfig = () => ({}), log = () => {}, limits = {} 
           if (!line || line.startsWith(":")) continue;    // 空行 / SSE 注释心跳
           if (!line.startsWith("data:")) continue;
           handleData(line.slice(5).trim());
+          if (finished) break;
         }
+        if (finished) { void reader.cancel().catch(() => {}); break; }
       }
       // 收尾：最后一行可能没有换行
       const tail = buf.replace(/\r$/, "").trim();
-      if (tail.startsWith("data:")) handleData(tail.slice(5).trim());
+      if (!finished && tail.startsWith("data:")) handleData(tail.slice(5).trim());
       emitBody(filter.flush());
+      if (!finished && !finishReason) throw new LlmError("INCOMPLETE","回复意外中断");
+      if (!text.trim()) throw new LlmError("EMPTY","服务未返回有效正文");
 
       log("[llm] 流结束", "正文 " + text.length + " 字", "finished=" + finished,
         usage ? "completion=" + usage.completion_tokens : "无usage");
@@ -375,6 +380,7 @@ export function createLlm({ getConfig = () => ({}), log = () => {}, limits = {} 
   async function runWithRetry(args) {
     let last = null;
     for (let i = 1; i <= L.maxAttempts; i++) {
+      if (flight.cancelRequested) throw new LlmError("ABORTED", "已中止");
       const probe = { contentSeen: false };
       try {
         const out = await attemptOnce({ ...args, probe });
