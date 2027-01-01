@@ -157,11 +157,14 @@ function noteOffline() {
 }
 
 // ---- 发回 QQ（分段 + 失败重试一次） ----
-async function oneSend(kind, id, text, atQQ, epoch = generation) {
+async function oneSend(kind, id, text, atQQ, epoch = generation, photo) {
   const url = baseUrl() + (kind === "group" ? "/send_group_msg" : "/send_private_msg");
   const msg = [];
   if (kind === "group" && atQQ) msg.push({ type: "at", data: { qq: String(atQQ) } });
   msg.push({ type: "text", data: { text: String(text) } });
+  if (typeof photo === "string" && photo.length < 900000 && /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(photo)) {
+    msg.push({type:"image", data:{file:"base64://" + photo.slice(23)}});
+  }
   const body = kind === "group"
     ? { group_id: Number(id), message: msg }
     : { user_id: Number(id), message: msg };
@@ -232,7 +235,7 @@ async function sendQQ(kind, id, text, opts) {
   const segs = splitReply(plainify(text));
   for (let i = 0; i < segs.length; i++) {
     const atQQ = (kind === "group" && i === 0 && opts && opts.uid) ? opts.uid : "";
-    const ok = await oneSend(kind, id, segs[i], atQQ, epoch);
+    const ok = await oneSend(kind, id, segs[i], atQQ, epoch, i === 0 && opts?.photo);
     if (!ok || epoch !== generation) break;
     lastSent = Date.now(); sentCount++; delivered++; writeStatus();
     if (i < segs.length - 1) await sleep(SEG_DELAY_MS + Math.floor(Math.random() * 400));
@@ -251,7 +254,7 @@ function askDeskPet(text, imgPaths) {
     // 带图片的消息要等 describeImage（云端视觉，每张可能十几秒）→ 超时放宽到 60s
     const waitMs = (imgPaths && imgPaths.length) ? Math.max(ASK_TIMEOUT_MS, 60000) : ASK_TIMEOUT_MS;
     const t = setTimeout(function () { waiter = null; warn("DSH 没回（" + Math.round(waitMs / 1000) + "s）——api.chat 可能没接上"); resolve({ text: "", timeout: true }); }, waitMs);
-    const current = waiter = { resolve: function (s) { resolve({ text: s || "", timeout: false }); }, timer: t, id: "" };
+    const current = waiter = { resolve: function (s, photo) { resolve({ text: s || "", photo, timeout: false }); }, timer: t, id: "" };
     writeStatus();
     try {
       const opt = (imgPaths && imgPaths.length) ? (imgPaths.length === 1 ? { image: imgPaths[0] } : { images: imgPaths }) : undefined;
@@ -295,7 +298,7 @@ async function pump() {
         const r = await askDeskPet(item.text, paths);
         if (epoch !== generation || !cfg.enabled) continue;
         const reply = (r && r.text) || "";
-        if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid });
+        if (reply) await sendQQ(item.kind, item.id, reply, { uid: item.uid, photo: r.photo });
         else if (r && r.timeout) await sendQQ(item.kind, item.id, "（想太久了…我先缓会儿，等会儿再喊我）", { uid: item.uid });
       } catch (e) { warn("处理一条出错：" + String(e && e.message ? e.message : e)); }
     }
@@ -605,7 +608,7 @@ module.exports = {
         try { clearTimeout(w.timer); } catch (e) {}
         if (p.aborted) { warn("DSH 被打断" + (txt ? "（把已说的半句发回）" : "（没说完，跳过）")); w.resolve(txt); return; }
         if (!txt) warn("回复为空，继续下一条");
-        w.resolve(txt);
+        w.resolve(txt, p.photo);
         return;
       }
       if (kind === "menu" && payload && payload.id) void handleMenu(String(payload.id));

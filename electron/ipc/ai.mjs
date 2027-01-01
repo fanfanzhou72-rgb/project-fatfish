@@ -9,6 +9,7 @@
 //    额外兼容一个手写的 config.json（用户可能直接改文件填 Key）。
 import { ipcMain, app, shell } from "electron";
 import fs from "node:fs";
+import { searchIntent, searchChat } from "../chat-search.mjs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 
@@ -1111,6 +1112,11 @@ export function register(ctx) {
     return wc && !wc.isDestroyed() ? wc : null;
   };
 
+  const searchLinks = new Set();
+  ipcMain.handle("chat:source", async (_evt, url) => {
+    if (!searchLinks.has(url)) return false;
+    try { await shell.openExternal(url); return true; } catch { return false; }
+  });
   let chatBusyNow = false;
   let activeChat = null;
   const stopWords = /^(停|别做了|不用了|够了|停下|取消|stop|算了)[。!！?？\s]*$/i;
@@ -1144,6 +1150,27 @@ export function register(ctx) {
       if (controller.signal.aborted) throw Object.assign(Error("已取消"), { code: "ABORTED" });
     };
     try {
+
+    const intent = !image && !images?.length && searchIntent(text, id.startsWith("pp-"));
+    if (intent) {
+      send("chat:progress", {id, phase:"search", text:intent.image ? "正在找图片…" : "正在搜索网页…"});
+      const result = await searchChat(intent, controller.signal);
+      ensureActive();
+      for (const x of result.sources || []) {
+        searchLinks.add(x.url);
+        if (searchLinks.size > 100) searchLinks.delete(searchLinks.values().next().value);
+      }
+      try {
+        const db = memory();
+        if (db) {
+          db.appendMessage("user", userRawText);
+          const fp = result.images?.[0] && saveSceneImage(result.images[0].dataUrl, "jpg");
+          db.appendMessage("assistant", result.text + (fp ? "\n[IMG:" + fp + "]" : ""));
+        }
+      } catch { log("检索结果保存失败"); }
+      send("chat:done", {id, ...result, model:"bing"});
+      return;
+    }
 
     // 看图：用户发了图 → 云端视觉先看一眼，把描述拼进 text（场景窗=私聊，发来就看）
     const picList = [];

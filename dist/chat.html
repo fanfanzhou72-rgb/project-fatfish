@@ -118,7 +118,7 @@
 <canvas id="stage"></canvas>
 <div id="mnote">模型加载中…</div>
 <div id="ui">
-  <header><span>大肥鱼 · 聊天</span><span id="dot" class="dot"></span><button id="setBtn" class="hbtn" title="场景聊天设置">⚙ 设置</button></header>
+  <header><span>大肥鱼 · 聊天</span><span id="dot" class="dot"></span><button class="hbtn" id="webSearch" title="搜索网页，只向必应发送关键词">搜网页</button><button class="hbtn" id="picSearch" title="搜索并发来一张网络图片">找图</button><button id="setBtn" class="hbtn" title="场景聊天设置">⚙ 设置</button></header>
   <div id="list"></div>
   <div id="liveRow" class="live"><span class="box"><span class="spin"></span><span id="liveText"></span></span></div>
   <footer>
@@ -392,7 +392,15 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
   }
   function setLive(t) { if (t) { liveText.textContent = t; live.classList.add("on"); scrollDown(); } else { live.classList.remove("on"); liveText.textContent = ""; } }
   function setBusy(b) { busy = b; sendBtn.disabled = b; stopBtn.classList.toggle("on", b); }
+  function prepareSearch(prefix) {
+    if (busy) return;
+    inp.value = prefix + inp.value.replace(/^\/[搜图]\s*/, "");
+    inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+  document.getElementById("webSearch").onclick = function () { prepareSearch("/搜 "); };
+  document.getElementById("picSearch").onclick = function () { prepareSearch("/图 "); };
   function progressText(p) {
+    if (p.phase === "search") return p.text;
     var ph = p.phase || "";
     if (ph === "turn_start") return "开始处理…";
     if (ph === "step_start") return "第 " + (p.step || 1) + " 步 · 思考中…";
@@ -427,6 +435,18 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
   }
   ai.onDone(function (d) {
     if (!d || d.id !== curId) return;
+    if (d.model === "bing" && d.sources?.length) {
+      d.sources.forEach(function (source, index) {
+        var row = bubble("ai", source.desc || "给你找到这张啦～", Date.now());
+        var btn = document.createElement("button");
+        btn.type = "button"; btn.title = source.url;
+        btn.style.cssText = "display:block;margin-top:6px;max-width:100%;white-space:normal;text-align:left;color:inherit;background:#6597d533;border:0;border-radius:8px;font-size:12px;padding:5px 9px;cursor:pointer;overflow-wrap:anywhere";
+        btn.textContent = "↗ " + source.title + " · " + new URL(source.url).hostname;
+        btn.onclick = async function () { if (!await ai.openSource(source.url)) btn.textContent = source.url; };
+        row.appendChild(btn);
+      });
+      showImgs(); curId = ""; setLive(""); setBusy(false); scrollDown(); return;
+    }
     var segs = splitSeg(d.text || "");
     if (aiRow) aiRow.textContent = segs[0] || ""; else if (segs[0]) bubble("ai", segs[0], Date.now());
     var rest = segs.slice(1), k = 0;
@@ -442,7 +462,7 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
   ai.onError(function (d) { if (!d || d.id !== curId) return; bubble("err", d.message || d.code || "出错了"); curId = ""; setLive(""); setBusy(false); });
 
   function load() {
-    ai.history(80).then(function (j) {
+    ai.history(80).then(async function (j) {
       var ms = (j && j.messages) || [];
       for (var i = 0; i < ms.length; i++) {
         var m = ms[i]; if (!m) continue;
@@ -455,9 +475,9 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
         }
         var role = m.role === "user" ? "user" : "ai";
         if (content) bubble(role, content, m.ts);
-        for (var k = 0; k < imgs.length; k++) (function (p) {
-          try { window.petChatScene.imgRead(p).then(function (r) { if (r && r.ok && r.dataUrl) bubbleImg(r.dataUrl, role, m.ts); }).catch(function () {}); } catch (e) {}
-        })(imgs[k]);
+        for (var k = 0; k < imgs.length; k++) {
+          try { var saved = await window.petChatScene.imgRead(imgs[k]); if (saved?.ok && saved.dataUrl) bubbleImg(saved.dataUrl, role, m.ts); } catch (e) {}
+        }
       }
       scrollDown();
     }).catch(function (e) { bubble("err", "读历史失败：" + (e && e.message || e)); });

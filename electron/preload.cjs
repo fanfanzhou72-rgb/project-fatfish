@@ -31,9 +31,17 @@ contextBridge.exposeInMainWorld("pet", {
 });
 
 // ---- AI 对话桥：独立命名空间 petAi（不覆盖上面的 pet；API Key 永不下发，只给 hasKey）----
+// 主窗只转发文字，用本次请求 ID 补回检索所得的图片，禁止传入本地文件路径。
+const searchPhotos = new Map();
+ipcRenderer.on("chat:done", (_e, d) => {
+  if (d?.model !== "bing" || !d.id?.startsWith("pp-") || !d.images?.[0]?.dataUrl) return;
+  searchPhotos.set(d.id, d.images[0].dataUrl);
+  setTimeout(() => searchPhotos.delete(d.id), 30000);
+});
 const aiOn = (ch, cb) => { const h = (_e, d) => { try { cb(d); } catch (e) { console.error("[pet-src] ai bridge", ch, e); } }; ipcRenderer.on(ch, h); return () => ipcRenderer.removeListener(ch, h); };
 contextBridge.exposeInMainWorld("petAi", {
   send: (id, text, extra) => ipcRenderer.send("chat:send", Object.assign({ id, text }, extra || {})),
+  openSource: url => ipcRenderer.invoke("chat:source", url),
   abort: () => ipcRenderer.send("chat:abort"),
   history: (n) => ipcRenderer.invoke("chat:history", n),
   getSettings: () => ipcRenderer.invoke("settings:get"),
@@ -72,7 +80,13 @@ contextBridge.exposeInMainWorld("petModels", {
   uiState: (s) => ipcRenderer.send("pet:ui-state", s),
   // 主进程命令：{ kind: emotion|prop|body|gesture|clear-all|reload }
   // 插件 model.* 查询（主进程同步等回应）
-  reportEvent: (kind, payload) => ipcRenderer.send("pet:event", kind, payload),
+  reportEvent: (kind, payload) => {
+    if (kind === "chat" && searchPhotos.has(payload?.id)) {
+      payload = { ...payload, photo: searchPhotos.get(payload.id) };
+      searchPhotos.delete(payload.id);
+    }
+    ipcRenderer.send("pet:event", kind, payload);
+  },
   onPluginQuery: (cb) => { const h = (_e, q) => { try { cb(q); } catch (e) { console.error("[pet-src] plugin query", e); } }; ipcRenderer.on("plugins:model-query", h); return () => ipcRenderer.removeListener("plugins:model-query", h); },
   answerPluginQuery: (kind, data) => ipcRenderer.send("plugins:model-answer", { kind, data }),
   onPluginChat: (cb) => { const h = (_e, d) => { try { cb(d); } catch (e) { console.error("[pet-src] plugin chat", e); } }; ipcRenderer.on("plugins:chat", h); return () => ipcRenderer.removeListener("plugins:chat", h); },
