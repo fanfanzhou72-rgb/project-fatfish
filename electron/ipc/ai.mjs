@@ -17,7 +17,7 @@ import { openMemory, summarizeChat, summarizeDiary, extractMem } from "../memory
 import { runViaDsh, checkRuntime as checkDshRuntime } from "../dsh-runner.mjs";
 import { captureScreen, moveTo, click as mouseClick, typeText, pressKey, waitUserIdle, scroll as mouseScroll, drag as mouseDrag } from "./screen.mjs";
 import { createLlm, redact, DEFAULT_BASE_URL, DEFAULT_MODEL, DEFAULT_PERSONA, EMOTION_TAGS } from "../llm.mjs";
-import { freud, freudLine } from "../freud.mjs";
+import { dialogueMood, hasSweetJealousy } from "../freud.mjs";
 import { ragSearch, ragLine } from "../rag.mjs";
 import { describeImage, parseSticker, randomSticker, listStickers, guessMime } from "../scene-tools.mjs";
 
@@ -1205,6 +1205,7 @@ export function register(ctx) {
     }
 
     const m = memory();
+    const recentDialogue = m?.recentMessages?.(9) || [];
     if (m) m.appendMessage("user", text + imageMarker);
 
     // 上下文：人设 + facts + 最近 N 轮（这一条 user 刚落库，天然在末尾）
@@ -1243,10 +1244,12 @@ export function register(ctx) {
       }
     } catch (e) {}
 
+    let pft = "";
+    try { pft = fs.readFileSync(path.join(app.getPath("userData"), "chat-persona.txt"), "utf8").trim(); } catch {}
     // ---- 弗洛伊德三结构：放 system 最前面（人格卡之前才是滤镜；放后面等于没装）----
     try {
       const mmf = ctx.getMood ? ctx.getMood() : null;
-      const fl = freudLine(freud(mmf || null));
+      const fl = dialogueMood(mmf, pft, userRawText, recentDialogue);
       if (fl && messages[0] && messages[0].role === "system") {
         messages[0].content = "【心里】\n" + fl + "\n\n" + messages[0].content;
       }
@@ -1257,9 +1260,7 @@ export function register(ctx) {
       const upf = path.join(app.getPath("userData"), "user-profile.md");
       const upt = fs.existsSync(upf) ? fs.readFileSync(upf, "utf8").trim() : "";
       if (upt && upt.indexOf("（她叫我什么）") < 0 && messages[0] && messages[0].role === "system") messages[0].content += "\n\n# 他的档案（长期）\n" + upt;
-      const pf = path.join(app.getPath("userData"), "chat-persona.txt");
-      const pft = fs.existsSync(pf) ? fs.readFileSync(pf, "utf8").trim() : "";
-      if (pft && messages[0] && messages[0].role === "system") messages[0].content = "# 额外设定（优先级最高）\n" + pft + "\n\n" + messages[0].content;
+      if (pft && pft !== s.persona && messages[0] && messages[0].role === "system") messages[0].content = "# 额外设定（优先级最高）\n" + pft + "\n\n" + messages[0].content;
     } catch (e) {}
 
     let ragBlock = "";
@@ -1355,6 +1356,7 @@ export function register(ctx) {
           for (let attempt = 1; attempt <= 3; attempt++) {
             ensureActive();
             dr = await runViaDsh(text, {
+              recentDialogue,
               signal: controller.signal,
               stickerBlock,
               ragBlock,
@@ -1572,7 +1574,9 @@ export function register(ctx) {
         if (!fg || !fg.title) return { ok: false, skip: "no-fg" };
         why = "你刚才瞟了一眼他的屏幕：前台窗口是 " + fg.name + " · 「" + fg.title + "」" + (fg.switches10m >= 8 ? "（10 分钟里切了 " + fg.switches10m + " 次窗口）" : "") + "。";
       } else if (kind === "mood") why = "你现在心情不错，想主动跟他搭句话。";
-      const sys = (s.persona || "") +
+      let card = "";
+      try { card = fs.readFileSync(path.join(app.getPath("userData"), "chat-persona.txt"), "utf8").trim(); } catch {}
+      const sys = (hasSweetJealousy(card) ? card : s.persona || "") +
         (mm ? "\n\n你现在的状态：心情 " + Math.round(mm.mood) + " · 精力 " + Math.round(mm.energy) + " · 亲密度 " + Math.round(mm.intimacy) + " · 专注 " + Math.round(mm.focus) + " · 信任 " + Math.round(mm.trust) : "") +
         "\n\n# 现在没有用户消息\n" + why + "\n如果你想主动跟他说一句，就只输出那句话（1~2 句，口语，别解释你在干什么，别用工具，别喊他）。不想说就只输出 SKIP。";
       const out = await llm.chat({ id: "proactive-" + now, messages: [{ role: "system", content: sys }] });

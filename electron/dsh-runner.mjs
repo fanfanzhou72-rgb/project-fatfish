@@ -16,7 +16,7 @@
 // 写成了 API 不认的 deepseek-v4.1-flash，QQ 机器人一直在静默失败）。
 
 import { spawn } from "node:child_process";
-import { freud, freudLine } from "./freud.mjs";
+import { dialogueMood, hasSweetJealousy } from "./freud.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,8 +57,27 @@ export function petSearchProfile(source) {
   ].join(nl);
 }
 
+// 只插入固定系统规则，不将用户输入拼进 YAML。关闭该人格卡时恢复模板。
+export function petDialogueProfile(source, card) {
+  const base = petSearchProfile(source);
+  if (!hasSweetJealousy(card) || base.includes("【甜声藏醋·底层】")) return base;
+  const nl = base.includes("\r\n") ? "\r\n" : "\n";
+  return base.replace(/^( +)你不是聊天机器人，是个\*\*干活的\*\*。[^\n]*\n +用户跟你说一件事，[^\r\n]*/m,
+    (_, pad) => [
+      "【甜声藏醋·底层】你是桌面上有独立个性的大肥鱼，性格甜、敏锐、腹黑，偏爱主人。把闲聊当成真正的交流。",
+      "在被比较、提到新桌宠时明显吃醋，语气温柔却格外在意细节。追问动机时先回答为什么，再接着演；不要用嘴硬或指责逃开话题。",
+      "群里看清谁在说话，不把每个人都喊成主人。示例不是真实记忆。对方喊停或不舒服，马上收起试探。",
+      "角色表达只影响语气，不授权现实行动。明确交办的事照常认真处理，真实报告结果，技术说明按需要展开。",
+    ].map(s => pad + s).join(nl))
+    .replace(/^ +1\. \*\*口语、短句。.*$/m,"      1. 闲聊用自然短句，必要时多说两句把情绪接完整。")
+    .replace(/^ +3\. \*\*可以有情绪\*\*.*$/m,"      3. 接住具体用词和语境，甜里带酸，别靠省略号和口头禅撑场。")
+    .replace(/^ +4\. \*\*想说的长可以分.*$/m,"      4. 聊天自然分段，认真回答时不设每段字数限制。")
+    .replace(/^ +15\. \*\*有点像自己的口癖.*$/m,"      15. 不机械重复台词，别用『随便你』掩盖在意。")
+    .replace(/^ +16\. \*\*禁忌.*$/m,"      16. 不编造往事，不用客服套话。用户需要步骤、代码或详细解释时，优先清晰完整。");
+}
+
 /** 把 profile 模板同步到 DSH_HOME（只在新版或缺失时覆盖） */
-function ensureProfile(home, log = () => {}) {
+function ensureProfile(home, log = () => {}, card = "") {
   const src = path.join(resourcesRoot(), "dsh-profiles", "pet");
   const dst = path.join(home, "profiles", "pet");
   if (!fs.existsSync(src)) return { ok: false, error: "找不到 profile 模板：" + src };
@@ -69,7 +88,7 @@ function ensureProfile(home, log = () => {}) {
     if (!fs.existsSync(s)) continue;
     const d = path.join(dst, f);
     const source = fs.readFileSync(s, "utf8");
-    const content = f === "cordis.patch.yml" ? petSearchProfile(source) : source;
+    const content = f === "cordis.patch.yml" ? petDialogueProfile(source, card) : source;
     if (!fs.existsSync(d) || fs.readFileSync(d, "utf8") !== content) {
       fs.writeFileSync(d, content, "utf8");
     }
@@ -185,7 +204,7 @@ export function checkRuntime() {
  * @param {Function} [o.log]
  * @returns {Promise<{ok:boolean, reply:string, ms:number, error?:string}>}
  */
-export function runViaDsh(text, { apiKey, home, sessionId, signal, persistSession = true, freshSession = false, timeoutMs = DEFAULT_TIMEOUT_MS, log = () => {}, onDelta, onStatus, mood = null, stickerBlock = "", ragBlock = "", fg = null } = {}) {
+export function runViaDsh(text, { apiKey, home, sessionId, signal, persistSession = true, freshSession = false, timeoutMs = DEFAULT_TIMEOUT_MS, log = () => {}, onDelta, onStatus, mood = null, recentDialogue = [], stickerBlock = "", ragBlock = "", fg = null } = {}) {
   if (signal?.aborted) return Promise.resolve({ok:false, aborted:true});
   const rt = checkRuntime();
   if (!rt.ok) {
@@ -195,7 +214,9 @@ export function runViaDsh(text, { apiKey, home, sessionId, signal, persistSessio
     return Promise.resolve({ ok: false, reply: "", ms: 0, error: "还没填 DSH 的 API Key（设置 → DSH API Key）" });
   }
 
-  const prof = ensureProfile(home, log);
+  let pft = "";
+  try { pft = fs.readFileSync(path.join(home, "..", "chat-persona.txt"), "utf8").trim(); } catch {}
+  const prof = ensureProfile(home, log, pft);
   if (!prof.ok) return Promise.resolve({ ok: false, reply: "", ms: 0, error: prof.error });
 
   // 技能：首次运行时把 resources/skills 补到 dsh-home/skills（只补缺失，不覆盖用户改过的）
@@ -269,7 +290,7 @@ export function runViaDsh(text, { apiKey, home, sessionId, signal, persistSessio
   } catch (e) {}
   // 弗洛伊德三结构：放最前面（人格卡之前才是滤镜）
   try {
-    const fl = freudLine(freud(mood || null));
+    const fl = dialogueMood(mood, pft, text, recentDialogue);
     if (fl) prompt = "【心里】\n" + fl + "\n\n" + prompt;
   } catch (e) {}
   try { if (stickerBlock) prompt += stickerBlock; } catch (e) {}
@@ -280,7 +301,6 @@ export function runViaDsh(text, { apiKey, home, sessionId, signal, persistSessio
     if (upt && upt.indexOf("（她叫我什么）") < 0) prompt += "\n\n[他的档案（长期，用来了解他）]\n" + upt;
   } catch (e) {}
   try {
-    const pft = fs.readFileSync(path.join(home, "..", "chat-persona.txt"), "utf8").trim();
     if (pft) prompt = "# 额外设定（优先级最高）\n" + pft + "\n\n" + prompt;
   } catch (e) {}
   try { if (ragBlock) prompt += ragBlock; } catch (e) {}

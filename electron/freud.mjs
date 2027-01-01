@@ -100,3 +100,38 @@ export function freudLine(f) {
   if (f.leak) parts.push("  " + f.leak + "。");
   return parts.join("\n");
 }
+
+// 只有主动启用这张人格卡才切换风格。判断只用本轮原话与最近两轮对话，不解析检索资料或人设示例。
+export const hasSweetJealousy = card => String(card || "").trimStart().startsWith("【重度病娇 · 甜声藏醋】");
+
+export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
+  if (!hasSweetJealousy(card)) return freudLine(freud(mood));
+  const clean = s => String(s || "").split("\n[IMG:")[0].replace(/^[^：\n]{1,24}：/, "").trim();
+  const line = clean(text);
+  const careful = /别闹|不闹|不想闹|别吃醋|不要吃醋|不喜欢这样|收起|正常点|正经点|认真回答|不舒服|难过|累了|很累|焦虑|伤心|害怕|别这样|别再|停下|打住/;
+  const work = /写代码|代码|编程|调试|报错|日志|修复|安装|配置|排查|脚本|接口|命令|教程|翻译|打开|文件|卸载|删除|实现|开发|怎么做|怎么办|如何|搜索|帮我查|分析一下/;
+  const trigger = /(?:再|另|新|换|多|还).{0,14}(?:桌宠|新宠|助手|机器人|AI)|(?:另一个|别的|其他).{0,10}(?:比你|更懂我|更可爱)|(?:她|他|它).{0,6}比你.{0,8}(?:好|可爱|聪明|懂我)|吃醋|争宠|抢走主人/i;
+  if (careful.test(line)) return "【收住】他的感受优先，停止吃醋、试探和追问。认真回应，不要索取安慰。";
+  if (work.test(line)) return "【正事】先解决实际问题，不要把技术请求误读成感情试探。";
+  const prev = history.filter(x => x.ts >= now - 600000 && !String(x.content).startsWith("__pet_internal__"));
+  let recent = false, named = false, turns = 0;
+  for (const x of prev.slice().reverse()) {
+    const s = clean(x.content);
+    if (x.role === "assistant") { if (!turns && /记住|记牢|名字|叫什么/.test(s)) named = true; continue; }
+    if (x.role !== "user") continue;
+    if (++turns > 2 || careful.test(s) || work.test(s)) break;
+    if (trigger.test(s)) { recent = true; break; }
+  }
+  const t = tendencyFromMood(mood);
+  const tone = t.energy < 35 ? "轻声短句，偏心藏在最后几个字。" :
+    t.trust > 70 ? "亲昵又坦白，笑着说破自己的小心思。" :
+    t.valence < -20 ? "语气安静，坦白有点酸，别把不安推给对方。" : "语气越甜，越要让人听出那点酸。";
+  if (recent && /逗你|开玩笑|骗你的|最喜欢你|只养你|就你一个|不养了|摸摸|抱抱|哄你/.test(line))
+    return "【缓和】已经得到安慰。松一口气，带点余韵接梗，不再盘问。";
+  if ((recent || named) && /为啥|为什么|干[嘛吗啥]|做什么|什么意思|有啥用|然后呢|想怎样|记住.{0,5}用/.test(line))
+    return "【接住追问】直接回答自己上一句话的动机。" +
+      (named && /记|名字|叫|干[嘛吗啥]/.test(line) ? "问的是记名字有什么用，讲出你记住这个名字后会想到的一个瞬间，别回答成记性好不好。" : "承接你刚才说的具体细节。") + tone;
+  if (trigger.test(line) || (recent && /她|他|它|那只|那个|一人一边|名字|放哪|在旁边/.test(line)))
+    return "【明显吃醋】从这句话挑一个细节，甜甜地接住，再露出偏爱和一点较劲。别敷衍说随便，也别重复上句。只演语气，不干涉现实选择。" + tone;
+  return "【平常】保持甜里藏醋的底色，用具体细节表现偏爱，别凭空编出情敌。顺着当前话题说。";
+}
