@@ -67,3 +67,9 @@ QQ → NapCat（OneBot v11）→ POST http://127.0.0.1:8081/
   且 0.5.4 的 renderer 里没有调用 `window.petModels.onPluginChat`，**api.chat 目前并不生效**（见 NOTES.md 的「需要主会话处理」）。
 - 同一时间只处理一条（队列串行）。
 - 不自己启动 NapCat：需要用户先装好 NapCat 并登录。
+
+## Windows 独立版启动
+
+在本机 plugin-config.json 的 qq-bridge 段中，将 napcatBoot 设为独立版根目录下 NapCatWinBootMain.exe 的绝对路径，也可填写 bat 或 cmd 脚本。JSON 路径可用正斜杠。指定路径失效时会提示检查配置，避免启动其他副本。
+
+点「启动 NapCat」后等 WebUI 就绪，再点「QQ 扫码登录」。WebUI 在线只说明登录页可用。登录后还要核对面板上的机器人账号、OneBot 连接和上报监听。建议 WebUI、OneBot 和上报地址均使用 127.0.0.1。
