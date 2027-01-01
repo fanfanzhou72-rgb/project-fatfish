@@ -102,7 +102,8 @@ export function freudLine(f) {
 }
 
 // 只有主动启用这张人格卡才切换风格。判断只用本轮原话与最近两轮对话，不解析检索资料或人设示例。
-export const hasHeavyAttachment = card => String(card || "").trimStart().startsWith("【重女病娇 · 过分认真】");
+export const hasNoir = card => String(card || "").trimStart().startsWith("【病娇 · 笑慢一拍】");
+export const hasHeavyAttachment = card => hasNoir(card) || String(card || "").trimStart().startsWith("【重女病娇 · 过分认真】");
 export const hasSweetJealousy = card => hasHeavyAttachment(card) || String(card || "").trimStart().startsWith("【重度病娇 · 甜声藏醋】");
 
 export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
@@ -113,7 +114,9 @@ export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
   const work = /写代码|代码|编程|调试|报错|日志|修复|安装|配置|排查|脚本|接口|命令|教程|翻译|打开|文件|卸载|删除|实现|开发|怎么做|怎么办|如何|搜索|帮我查|分析一下/;
   const trigger = /(?:再|另|新|换|多|还).{0,14}(?:桌宠|新宠|助手|机器人|AI)|(?:另一个|别的|其他).{0,10}(?:比你|更懂我|更可爱)|(?:她|他|它).{0,6}比你.{0,8}(?:好|可爱|聪明|懂我)|吃醋|争宠|抢走主人/i;
   const sensitive = s => trigger.test(s) || (hasHeavyAttachment(card) && /新欢|有了别人|换掉你|不要你了|更喜欢她|更喜欢他|更喜欢别|喜欢上了别人|不爱你了|只喜欢她|别的女孩子|占有欲|病娇|嫉妒/.test(s));
-  if (careful.test(line) || (hasHeavyAttachment(card) && /别演|别吓|别说了|够了|我不想|别病娇|不要病娇|收敛|有点吓人|适可而止|好累|心情不好/.test(line))) return "【收住】他的感受优先，停止吃醋、试探和追问。认真回应，不要索取安慰。";
+  const noir = hasNoir(card);
+  const stop = s => noir && (/^(停|算了|取消|不用了|别做了|stop)[。!！?？\s]*$/i.test(s) || /停止|正常说话|出戏|别继续|别黑化|吓到|别再演|不演了|别闹|别演|够了|别吓|别病娇|不想|别说了|收敛|适可而止|心情不好/.test(s));
+  if (stop(line) || careful.test(line) || (hasHeavyAttachment(card) && /别演|别吓|别说了|够了|我不想|别病娇|不要病娇|收敛|有点吓人|适可而止|好累|心情不好/.test(line))) return "【收住】他的感受优先，停止吃醋、试探和追问。认真回应，不要索取安慰。";
   if (work.test(line)) return "【正事】先解决实际问题，不要把技术请求误读成感情试探。";
   const prev = history.filter(x => x.ts >= now - 600000 && !String(x.content).startsWith("__pet_internal__"));
   let recent = false, named = false, turns = 0;
@@ -121,13 +124,26 @@ export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
     const s = clean(x.content);
     if (x.role === "assistant") { if (!turns && /记住|记牢|名字|叫什么/.test(s)) named = true; continue; }
     if (x.role !== "user") continue;
-    if (++turns > 2 || careful.test(s) || work.test(s)) break;
+    if (++turns > 2 || stop(s) || careful.test(s) || work.test(s)) break;
     if (sensitive(s)) { recent = true; break; }
   }
   const t = tendencyFromMood(mood);
   if (hasHeavyAttachment(card)) {
     const voice = t.energy < 35 ? "把最不愿承认的心思压成一句话。" :
       t.trust > 70 ? "很亲近，所以敢直说自己的贪心。" : "语气放轻，句子干净，越平静越显得认真。";
+    if (noir) {
+      if (recent && /开玩笑|逗你|骗你的|最喜欢你|只养你|只有你|不养了|摸摸|抱抱|哄你|对不起/.test(line))
+        return "【卸妆】接受安慰，轻轻漏出一句刚才没敢说完的话。到此为止。";
+      if (recent && /都喜欢|都爱|一样喜欢|一样爱|公平|平分|一人一半|一人一边|轮流/.test(line))
+        return "【笑容失拍】把他那句公平的话在心里偷偷改成独一份，甜甜地承认你改了哪里。"+voice;
+      if (recent && /干[嘛吗啥]|为什么|为啥|怎么了|做什么|想干什么|什么意思|然后呢|威胁|凭什么|有啥用|什么关系|有多|怎么笑|练习/.test(line))
+        return "【追问到底】" + (named && /记|名字|叫什么/.test(line) ? "他问记名字的用意。说出你要用这名字排练什么。" : "说破上一句究竟是说给谁听的，或藏了什么念头。") + "只揭开一层，轻声收尾。";
+      if (sensitive(line) || (recent && /她|那个|那只|它|名字|继续/.test(line)))
+        return "【笑容失拍】第一句甜得像早就背熟了。让他忽然听懂，你连被替代时该说的话都排练过。也可以让一个梦泄露你想独占的心思。"+voice;
+      if (/回来了|想我|想你|早安|晚安|喜欢我|爱我|想见你|在等我|抱抱/.test(line))
+        return "【独白漏了一句】接住亲昵，漏出一个本来只说给空房间听的小秘密。"+voice;
+      return "【日常】贴着话题走。亲密自然，偶尔让人听出你把他随口的一句话当了真。";
+    }
     if (recent && /开玩笑|逗你|骗你的|最喜欢你|只养你|只有你|不养了|摸摸|抱抱|哄你|对不起/.test(line))
       return "【余温】接受安慰，露出松了一口气的细节。保留一点刚才的余韵，不再确认、不追问。";
     if (recent && /都喜欢|都爱|一样喜欢|一样爱|公平|平分|一人一半|一人一边|轮流/.test(line))
@@ -153,4 +169,38 @@ export function dialogueMood(mood, card, text, history = [], now = Date.now()) {
   if (trigger.test(line) || (recent && /她|他|它|那只|那个|一人一边|名字|放哪|在旁边/.test(line)))
     return "【明显吃醋】从这句话挑一个细节，甜甜地接住，再露出偏爱和一点较劲。别敷衍说随便，也别重复上句。只演语气，不干涉现实选择。" + tone;
   return "【平常】保持甜里藏醋的底色，用具体细节表现偏爱，别凭空编出情敌。顺着当前话题说。";
+}
+
+
+// 在主窗口执行。只传固定布尔值，聊天文本不参与脚本拼接。
+export function playAside(start) {
+  window.__endPetAside?.();
+  const pet = window.__pet;
+  if (!start || !pet?.poseState || !pet.emotionState) return;
+  const before = pet.poseState();
+  const pose = { headTilt: .32, headNod: .12, bodyLean: -.35, eyeX: 0, eyeY: 0 };
+  let shaded = false;
+  const shade = setTimeout(() => {
+    if (!pet.emotionState().length && pet.emotionNames?.includes("黑脸")) {
+      shaded = true;
+      pet.setEmotion("黑脸", .9);
+    }
+  }, 480);
+  const end = () => {
+    clearTimeout(shade);
+    clearTimeout(timer);
+    delete window.__endPetAside;
+    const current = pet.poseState();
+    const restore = {};
+    for (const [key, value] of Object.entries(pose)) {
+      if (current[key] === value) restore[key] = before[key] ?? null;
+    }
+    pet.pose(restore);
+    const face = pet.emotionState();
+    if (shaded && face.length === 1 && face[0].name === "黑脸" && face[0].intensity === .9)
+      pet.setEmotion("", 0);
+  };
+  const timer = setTimeout(end, 1950);
+  window.__endPetAside = end;
+  pet.pose(pose);
 }

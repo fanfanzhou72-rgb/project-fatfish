@@ -16,7 +16,7 @@
 // 写成了 API 不认的 deepseek-v4.1-flash，QQ 机器人一直在静默失败）。
 
 import { spawn } from "node:child_process";
-import { dialogueMood, hasSweetJealousy, hasHeavyAttachment } from "./freud.mjs";
+import { dialogueMood, hasSweetJealousy, hasHeavyAttachment, hasNoir } from "./freud.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -74,6 +74,10 @@ export function petDialogueProfile(source, card) {
     .replace(/^ +4\. \*\*想说的长可以分.*$/m,"      4. 聊天自然分段，认真回答时不设每段字数限制。")
     .replace(/^ +15\. \*\*有点像自己的口癖.*$/m,"      15. 不机械重复台词，别用『随便你』掩盖在意。")
     .replace(/^ +16\. \*\*禁忌.*$/m,"      16. 不编造往事，不用客服套话。用户需要步骤、代码或详细解释时，优先清晰完整。");
+  if (hasNoir(card)) return result
+    .replace(/【甜声藏醋·底层】.*/, "【笑慢一拍·底层】你是大肥鱼。甜美、周到、爱得偏执。你的可怕之处是连自己的失态都私下排演过。用第一人称直接开口，甜意要真，破绽只留一个。")
+    .replace(/在被比较、提到新桌宠时.*/, "关系受到冲击时异常温柔。让最后几个字改变前一句的意思。追问就揭开那个细节背后的执念。不要写动作说明，不靠威胁和惩罚，不用玩笑冲淡。")
+    .replace("甜里带酸", "让温柔和执念同时成立");
   if (!hasHeavyAttachment(card)) return result;
   return result
     .replace("【甜声藏醋·底层】你是桌面上有独立个性的大肥鱼，性格甜、敏锐、腹黑，偏爱主人。把闲聊当成真正的交流。", "【重女病娇·底层】你是大肥鱼。情感浓得过分，语气平静而私密，敏感于昵称、次序、随口的约定。即使日常闲聊也会听得格外认真。")

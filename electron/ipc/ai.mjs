@@ -17,7 +17,7 @@ import { openMemory, summarizeChat, summarizeDiary, extractMem } from "../memory
 import { runViaDsh, checkRuntime as checkDshRuntime } from "../dsh-runner.mjs";
 import { captureScreen, moveTo, click as mouseClick, typeText, pressKey, waitUserIdle, scroll as mouseScroll, drag as mouseDrag } from "./screen.mjs";
 import { createLlm, redact, DEFAULT_BASE_URL, DEFAULT_MODEL, DEFAULT_PERSONA, EMOTION_TAGS } from "../llm.mjs";
-import { dialogueMood, hasSweetJealousy } from "../freud.mjs";
+import { dialogueMood, hasSweetJealousy, playAside } from "../freud.mjs";
 import { ragSearch, ragLine } from "../rag.mjs";
 import { describeImage, parseSticker, randomSticker, listStickers, guessMime } from "../scene-tools.mjs";
 
@@ -1120,7 +1120,17 @@ export function register(ctx) {
   let chatBusyNow = false;
   let activeChat = null;
   const stopWords = /^(停|别做了|不用了|够了|停下|取消|stop|算了)[。!！?？\s]*$/i;
+  let asideActive = false;
+  function stageAside(start) {
+    if (!start && !asideActive) return;
+    asideActive = start;
+    try {
+      const wc = ctx.getWin?.()?.webContents;
+      if (wc && !wc.isDestroyed()) void wc.executeJavaScript("(" + playAside.toString() + ")(" + start + ")").catch(() => {});
+    } catch {}
+  }
   function abortChat() {
+    stageAside(false);
     if (!activeChat) return llm.abort();
     activeChat.abort();
     llm.abort();
@@ -1130,6 +1140,8 @@ export function register(ctx) {
 
   async function runChat(evt, { id, text: _text, image, images }) {
     let text = _text || "";
+    stageAside(false);
+    let aside = false;
     const userRawText = text;   // 用户原话
     let imageMarker = "";       // 用户发的图：存到 chat-scene\imgs 后，在历史里挂 [IMG:路径]
     const send = (channel, data) => {
@@ -1250,6 +1262,7 @@ export function register(ctx) {
     try {
       const mmf = ctx.getMood ? ctx.getMood() : null;
       const fl = dialogueMood(mmf, pft, userRawText, recentDialogue);
+      aside = fl?.startsWith("【笑容失拍】");
       if (fl && messages[0] && messages[0].role === "system") {
         messages[0].content = "【心里】\n" + fl + "\n\n" + messages[0].content;
       }
@@ -1427,6 +1440,7 @@ export function register(ctx) {
 
           appendChatDiary(text, reply, false);
           kickSummaries(s, m);
+          if (aside && dr.ok && reply && !controller.signal.aborted) stageAside(true);
           send("chat:done", { id, text: reply, emotion: null, usage: null, model: s.model, attempts: 1, ms: Date.now() - t0, images: sceneImages2.length ? sceneImages2 : undefined });
           log("DSH 完成", dr.ok ? "ok" : "失败", Math.round(dr.ms) + "ms");
           return;

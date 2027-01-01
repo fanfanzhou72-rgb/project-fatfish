@@ -52,3 +52,22 @@ test("重女人格区分初次吃醋、追问、平分与安慰",()=>{
   assert.doesNotMatch(s,/甜声藏醋·底层/);
   assert.match(s,/8192/);
 });
+
+const noirCard = "【病娇 · 笑慢一拍】";
+const noirTone = (s, h=turns) => dialogueMood(null, noirCard, s, h, now);
+test("笑慢一拍按语境切换，不把工作和叫停当成邀请", () => {
+  assert.match(noirTone("我更喜欢她", []), /笑容失拍/);
+  assert.match(noirTone("两个都喜欢"), /笑容失拍/);
+  assert.match(noirTone("你记名字干嘛"), /记名字的用意/);
+  assert.match(noirTone("逗你的"), /卸妆/);
+  assert.match(noirTone("帮我查一下病娇"), /正事/);
+  for (const s of ["停", "别闹了", "正常说话", "别演了"]) {
+    assert.match(noirTone(s), /收住/);
+    assert.match(noirTone("继续",[...turns,{role:"user",content:s,ts:now}]), /日常/);
+  }
+});
+test("笑慢一拍只在指定人格下替换底层", () => {
+  const src = "      你不是聊天机器人，是个**干活的**。\n      用户跟你说一件事，做事";
+  assert.match(petDialogueProfile(src, noirCard), /笑慢一拍·底层/);
+  assert.doesNotMatch(petDialogueProfile(src, card), /笑慢一拍/);
+});
