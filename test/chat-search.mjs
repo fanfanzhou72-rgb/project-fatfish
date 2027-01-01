@@ -23,7 +23,7 @@ test("图片仅从固定服务取回，不访问结果中的任意地址",async 
   const calls=[];
   t.mock.method(globalThis,"fetch",async url=>{
     calls.push(url);
-    if(calls.length===1) return new Response(' m="{&quot;turl&quot;:&quot;https://example.org/?id=OIP.abcdefghijk&quot;,&quot;purl&quot;:&quot;https://example.org/&quot;}"');
+    if(calls.length===1) return new Response(' m="{&quot;t&quot;:&quot;蓝鲸&quot;,&quot;turl&quot;:&quot;https://example.org/?id=OIP.abcdefghijk&quot;,&quot;purl&quot;:&quot;https://example.org/&quot;}"');
     return new Response(Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(900),Buffer.from([255,217])]));
   });
   const r=await searchChat(searchIntent("/图 蓝鲸"));
@@ -38,4 +38,35 @@ test("断网和取消分别处理",async t=>{
   const c=new AbortController();
   c.abort();
   await assert.rejects(searchChat(query,c.signal),{name:"AbortError"});
+});
+test("找点、搜一些与几张不混入主题，保留点心",()=>{
+  for (const verb of ["找点","搜一些","来几张","找一点","发几张","找些"]) {
+    assert.equal(searchIntent("昵称：帮我"+verb+"《示例之城》的小青的美图",true).query,"示例之城小青");
+  }
+  assert.equal(searchIntent("找点心的图片").query,"点心");
+});
+function sample(title,id) {
+  const item={t:title,turl:"https://example.org/?id=OIP."+id,purl:"https://example.org/"+id};
+  return ' m="'+JSON.stringify(item).replaceAll('"',"&quot;")+'"';
+}
+test("空页重试，跳过字典与其他角色，同图不同地址也不重复发",async t=>{
+  const html=sample("点的拼音","dictionary")+sample("示例之城女侦探","otherrole")+
+    sample("示例之城角色扉页 小青","character1")+sample("示例之城小青","character2")+sample("示例之城小青新图","character3");
+  let n=0;
+  t.mock.method(globalThis,"fetch",async url=>{
+    if(url.includes("/images/"))return new Response(n++===0?"<html></html>":html);
+    assert.match(url,/character/);
+    return new Response(Buffer.concat([Buffer.from([255,216,255]),Buffer.alloc(700,url.includes("character3")?3:1),Buffer.from([255,217])]));
+  });
+  const x=searchIntent("帮我找点示例之城小青的美图");
+  const a=await searchChat(x),b=await searchChat(x);
+  assert.match(a.text,/character1/);
+  assert.match(b.text,/character3/);
+  assert.notEqual(a.images[0].dataUrl,b.images[0].dataUrl);
+});
+test("同名商品不冒充角色美图",async t=>{
+  t.mock.method(globalThis,"fetch",async ()=>new Response(sample("小青旗舰店","shopping1")));
+  const result=await searchChat(searchIntent("帮我找点小青的美图"));
+  assert.equal(result.images,undefined);
+  assert.match(result.text,/作品名/);
 });
