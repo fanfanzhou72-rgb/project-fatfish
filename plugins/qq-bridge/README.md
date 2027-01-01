@@ -73,3 +73,9 @@ QQ → NapCat（OneBot v11）→ POST http://127.0.0.1:8081/
 在本机 plugin-config.json 的 qq-bridge 段中，将 napcatBoot 设为独立版根目录下 NapCatWinBootMain.exe 的绝对路径，也可填写 bat 或 cmd 脚本。JSON 路径可用正斜杠。指定路径失效时会提示检查配置，避免启动其他副本。
 
 点「启动 NapCat」后等 WebUI 就绪，再点「QQ 扫码登录」。WebUI 在线只说明登录页可用。登录后还要核对面板上的机器人账号、OneBot 连接和上报监听。建议 WebUI、OneBot 和上报地址均使用 127.0.0.1。
+
+## 收发验收
+
+运行 node test/qq-bridge.cjs 可执行本地模拟测试。真实验收需从白名单账号私聊机器人，再在白名单群通过 QQ 成员列表选中机器人发起 @。核对发送方的两个会话、插件收发计数和群回复的 @ 对象。
+
+2027-01-01 在 Windows 安装版上实测，私聊和群 @ 文字消息各一次，两个会话均收到指定回复，群回复正确 @ 发起者。此次未验证重启后免扫码登录。
