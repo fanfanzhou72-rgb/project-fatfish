@@ -60,15 +60,16 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .tiny{font-size:11px;color:rgba(255,255,255,.38)}
 </style>
+<link rel="stylesheet" href="./tide.css">
 </head>
-<body>
+<body class="qq">
 <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="wrap">
-  <div class="kick">插件 · QQ 接入（OneBot v11 / NapCat）</div>
+  <div class="kick">Project Fatfish / 肥鱼计划</div>
   <div class="rowhead">
     <div>
       <h1>QQ 接入</h1>
-      <div class="sub">QQ 消息 → 桌宠（DSH）回复 → 发回 QQ · 白名单 + 扫码登录</div>
+      <div class="sub">扫码登录后，在下方选择允许回复的好友和群聊。</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="st" class="pill off">读取中…</span>
@@ -79,15 +80,17 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
   <div class="cols" style="margin-top:16px">
     <div>
       <div class="box">
-        <div class="bt">状态</div>
+        <div class="bt">账号与连接</div>          <button class="btn pri" data-act="menu" data-label="QQ 扫码登录">QQ 扫码登录</button>
+
         <div class="kv"><span class="k">插件</span><span class="v" id="v-plug">—</span></div>
-        <div class="kv"><span class="k">上报口</span><span class="v" id="v-port">—</span></div>
-        <div class="kv"><span class="k">OneBot</span><span class="v" id="v-ob">—</span></div>
         <div class="kv"><span class="k">登录 QQ</span><span class="v" id="v-qq">—</span></div>
-        <div class="kv"><span class="k">NapCat WebUI</span><span class="v" id="v-webui">—</span></div>
         <div class="kv"><span class="k">白名单</span><span class="v" id="v-allow">—</span></div>
         <div class="kv"><span class="k">队列</span><span class="v" id="v-queue">—</span></div>
         <div class="kv"><span class="k">最近一条</span><span class="v" id="v-last">—</span></div>
+        <details><summary>连接详情</summary>        <div class="kv"><span class="k">上报口</span><span class="v" id="v-port">—</span></div>
+        <div class="kv"><span class="k">OneBot</span><span class="v" id="v-ob">—</span></div>
+        <div class="kv"><span class="k">NapCat WebUI</span><span class="v" id="v-webui">—</span></div>
+</details>
       </div>
       <div class="box">
         <div class="bt">快捷操作</div>
@@ -95,37 +98,37 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
           <button class="btn" data-act="menu" data-label="查看状态">查看状态</button>
           <button class="btn" data-act="menu" data-label="QQ 接入 · 开关">开 / 关</button>
           <button class="btn pri" data-act="menu" data-label="启动 NapCat">启动 NapCat</button>
-          <button class="btn pri" data-act="menu" data-label="QQ 扫码登录">QQ 扫码登录</button>
           <button class="btn" data-act="menu" data-label="发测试消息">发测试消息</button>
           <button class="btn" data-act="menu" data-label="打开配置文件">打开配置文件</button>
           <button class="btn" data-act="menu" data-label="重读配置">重读配置</button>
         </div>
-        <div class="note" style="margin-top:10px">插件跑在桌宠的插件宿主里；QQ 账号由你自己扫码（NapCat）。<br>扫描/登录页地址见下「NapCat WebUI」。</div>
+        <div class="note" style="margin-top:10px">登录后请核对上方账号，再设置回复范围。</div>
       </div>
     </div>
 
     <div>
       <div class="box">
-        <div class="bt">配置 · plugin-config.json → qq-bridge</div>
-        <div class="kv"><span class="k">启用</span><span class="v"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-enabled"> enabled（打开后开始监听 / 收消息）</label></span></div>
-        <div class="kv"><span class="k">本地端口</span><span class="v"><input id="f-port" type="number" min="1" max="65535" step="1"></span></div>
-        <div class="kv"><span class="k">OneBot 地址</span><span class="v"><input id="f-onebot" type="text" placeholder="http://127.0.0.1:3000"></span></div>
-        <div class="kv"><span class="k">NapCat WebUI</span><span class="v"><input id="f-webui" type="text" placeholder="http://127.0.0.1:6099/webui"></span></div>
+        <div class="bt">回复范围</div>
+        <div class="kv"><span class="k">启用</span><span class="v"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-enabled"> 接收 QQ 消息</label></span></div>
         <div class="kv"><span class="k">私聊白名单</span><span class="v"><input id="f-users" type="text" placeholder="QQ 号，逗号/空格分隔（留空 = 不回）"></span></div>
         <div class="kv"><span class="k">群白名单</span><span class="v"><input id="f-groups" type="text" placeholder="群号，逗号/空格分隔"></span></div>
-        <div class="kv"><span class="k">群里必须 @</span><span class="v"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-at"> groupRequireAt</label></span></div>
+        <div class="kv"><span class="k">群里必须 @</span><span class="v"><label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="f-at"> 仅在被 @ 时回复</label></span></div>
+        <details><summary>高级连接设置</summary>        <div class="kv"><span class="k">本地端口</span><span class="v"><input id="f-port" type="number" min="1" max="65535" step="1"></span></div>
+        <div class="kv"><span class="k">OneBot 地址</span><span class="v"><input id="f-onebot" type="text" placeholder="http://127.0.0.1:3000"></span></div>
+        <div class="kv"><span class="k">NapCat WebUI</span><span class="v"><input id="f-webui" type="text" placeholder="http://127.0.0.1:6099/webui"></span></div>
+</details>
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn pri" data-act="save">保存并重读配置</button>
+          <button class="btn pri" data-act="save">保存并应用</button>
           <button class="btn" data-act="reload">重新读取</button>
-          <span class="tiny" id="f-note">改动会写回 plugin-config.json 的 qq-bridge 段</span>
+          <span class="tiny" id="f-note">多个号码用逗号或空格分开。</span>
         </div>
       </div>
     </div>
   </div>
 
   <div class="box" style="margin-top:14px">
-    <div class="bt">最近日志（qq-bridge）</div>
-    <div class="log mono" id="log">读取中…</div>
+    <details><summary>查看最近日志</summary>
+    <div class="log mono" id="log">读取中…</div></details>
   </div>
 </div>
 <div class="toast" id="toast"></div>

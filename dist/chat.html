@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>大肥鱼 · 聊天</title>
+<title>Project Fatfish / 肥鱼计划 · 聊天</title>
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; overflow: hidden; }
@@ -112,17 +112,19 @@
   .ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.35); transform: scale(0); pointer-events: none; animation: rip .5s ease-out forwards; }
   @keyframes rip { to { transform: scale(1); opacity: 0; } }
 </style>
+<link rel="stylesheet" href="./tide.css">
+<script defer src="./persona-ui.js"></script>
 </head>
-<body>
+<body class="scene">
 <div id="bg"></div>
 <canvas id="stage"></canvas>
 <div id="mnote">模型加载中…</div>
 <div id="ui">
-  <header><span>大肥鱼 · 聊天</span><span id="dot" class="dot"></span><button class="hbtn" id="webSearch" title="搜索网页，只向必应发送关键词">搜网页</button><button class="hbtn" id="picSearch" title="搜索并发来一张网络图片">找图</button><button id="setBtn" class="hbtn" title="场景聊天设置">⚙ 设置</button></header>
+  <header><span>肥鱼计划</span><button class="hbtn" data-persona>人格 · <span data-persona-name>读取中</span></button><span id="dot" class="dot"></span><button class="hbtn" id="webSearch" title="搜索网页，只向必应发送关键词">搜网页</button><button class="hbtn" id="picSearch" title="搜索并发来一张网络图片">找图</button><button id="setBtn" class="hbtn" title="场景聊天设置">⚙ 设置</button></header>
   <div id="list"></div>
   <div id="liveRow" class="live"><span class="box"><span class="spin"></span><span id="liveText"></span></span></div>
   <footer>
-    <textarea id="inp" rows="1" placeholder="也可以打字…（Enter 发送 / Shift+Enter 换行）"></textarea>
+    <textarea id="inp" rows="1" placeholder="和她说点什么…   Enter 发送，Shift + Enter 换行"></textarea>
     <button id="attach" class="ghost on" title="发一张图给她看（也可以直接粘贴图片）">📎</button>
     <input id="attachFile" type="file" accept="image/*" style="display:none">
     <button id="stop" class="ghost">停止</button>
@@ -133,13 +135,25 @@
   <div id="setPanel">
     <h3><span>场景聊天设置</span><span class="sp"></span><button id="setClose" title="关闭">✕</button></h3>
 
-    <div class="grp">头像</div>
+    <div class="grp">用户档案（每次聊天都会带上）</div>
+    <textarea id="profText" class="ta" rows="6" placeholder="称呼 / 喜好·讨厌 / 作息 / 工作·项目 / 重要的人和宠物 / 生日·纪念日 / 身体·心情…"></textarea>
+    <div class="sr"><span class="lb"></span><button id="profSave">保存档案</button><span class="sd" id="profState" style="margin:0"></span></div>
+
+    <button data-persona>调整人格 · <span data-persona-name></span></button>
+
+    <div class="grp">主动开口</div>
+    <div class="sr"><span class="lb">开关</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="pcOn" type="checkbox" checked> 开（解锁 / 看屏幕 / 心情好时她会先开口）</label></div>
+    <div class="sr"><span class="lb">冷却</span><input id="pcCd" type="range" min="5" max="240" step="5" value="90"><span class="vv" id="pcCdV">90分</span></div>
+
+    <div class="grp">聊天显示</div> <div class="sr"><span class="lb">思考过程</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="thinkOn" type="checkbox" checked> 显示（第 N 步 · 思考中… / 思考：…）</label></div> <div class="grp">聊天记录</div>
+    <div class="sr"><span class="lb">导出</span><button id="exportChat">导出聊天记录…</button></div>
+    <details><summary>头像、背景与人物位置</summary>    <div class="grp">头像</div>
     <div class="sr"><span class="lb">大肥鱼</span><button id="setAvAi">选择图片…</button><button id="setAvAiClear">默认</button></div>
     <div class="sr"><span class="lb">我</span><button id="setAvUser">选择图片…</button><button id="setAvUserClear">默认</button></div>
 
     <div class="grp">背景</div>
     <div class="sr"><span class="lb">背景图</span><button id="setBgPick">选择图片…</button><button id="setBgClear">恢复默认</button></div>
-    <div class="sr"><span class="lb"></span><span class="sd" id="setBgState" style="margin:0">当前：默认渐变</span></div>
+    <div class="sr"><span class="lb"></span><span class="sd" id="setBgState" style="margin:0">当前：默认海景</span></div>
     <div class="sr"><span class="lb">适应</span><select id="setFit"><option value="cover">铺满</option><option value="contain">完整显示</option><option value="stretch">拉伸</option></select></div>
     <div class="sr"><span class="lb">轮播</span><input id="sRotate" type="range" min="0" max="300" step="10" value="0"><span class="vv" id="vRotate">关</span></div>
     <div class="sr"><span class="lb">图库</span><button id="setLibPick">＋ 添加图片…</button></div>
@@ -161,20 +175,7 @@
     <div class="sr"><span class="lb">大小</span><input id="sMs" type="range" min="40" max="250" step="1" value="100"><span class="vv" id="vMs">100%</span></div>
     <div class="tip">Y 超过 100 会往下沉，0 会顶到最上</div>
 
-    <div class="grp">用户档案（每次聊天都会带上）</div>
-    <textarea id="profText" class="ta" rows="6" placeholder="称呼 / 喜好·讨厌 / 作息 / 工作·项目 / 重要的人和宠物 / 生日·纪念日 / 身体·心情…"></textarea>
-    <div class="sr"><span class="lb"></span><button id="profSave">保存档案</button><span class="sd" id="profState" style="margin:0"></span></div>
-
-    <div class="grp">自定义人设（优先级最高，立刻生效）</div>
-    <textarea id="perText" class="ta" rows="4" placeholder="例：别用「呢」结尾；叫我老板；不许讲大道理…"></textarea>
-    <div class="sr"><span class="lb"></span><button id="perSave">保存人设</button><span class="sd" id="perState" style="margin:0"></span></div>
-
-    <div class="grp">主动开口</div>
-    <div class="sr"><span class="lb">开关</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="pcOn" type="checkbox" checked> 开（解锁 / 看屏幕 / 心情好时她会先开口）</label></div>
-    <div class="sr"><span class="lb">冷却</span><input id="pcCd" type="range" min="5" max="240" step="5" value="90"><span class="vv" id="pcCdV">90分</span></div>
-
-    <div class="grp">聊天显示</div> <div class="sr"><span class="lb">思考过程</span><label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#c7d3e8"><input id="thinkOn" type="checkbox" checked> 显示（第 N 步 · 思考中… / 思考：…）</label></div> <div class="grp">聊天记录</div>
-    <div class="sr"><span class="lb">导出</span><button id="exportChat">导出聊天记录…</button></div>
+</details>
   </div>
 </div>
 <script src="./live2dcubismcore.min.js"></script>
@@ -200,7 +201,7 @@
   if (setBtn) setBtn.onclick = openSet;
   if (setClose) setClose.onclick = closeSet;
   if (setMask) setMask.addEventListener("click", function (e) { if (e.target === setMask) closeSet(); });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && setMask && setMask.classList.contains("on")) { e.stopPropagation(); closeSet(); } }, true);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !document.querySelector("dialog[open]") && setMask && setMask.classList.contains("on")) { e.stopPropagation(); closeSet(); } }, true);
 
   function sv(id, v) { var el = q(id); if (el) el.value = v; }
   function tx(id, v) { var el = q(id); if (el) el.textContent = v; }
@@ -221,7 +222,7 @@
       tx("vBright", (s.brightness == null ? 100 : s.brightness) + "%"); tx("vBlur", (s.blur || 0) + "px"); tx("vSat", (s.sat == null ? 100 : s.sat) + "%"); tx("vDim", (s.dim || 0) + "%");
       tx("vX", s.x + "%"); tx("vY", s.y + "%");
       tx("vRotate", s.rotateSec ? (s.rotateSec + " 秒") : "关"); tx("vMx", (s.mx == null ? 50 : s.mx) + "%"); tx("vMy", (s.my == null ? 100 : s.my) + "%"); tx("vMs", (s.ms == null ? 100 : s.ms) + "%");
-      var bst = q("setBgState"); if (bst) bst.textContent = sceneDataUrl ? "当前：自定义图片" : "当前：默认渐变";
+      var bst = q("setBgState"); if (bst) bst.textContent = sceneDataUrl ? "当前：自定义图片" : "当前：默认海景";
     }
     try { if (window.__chatLayout) window.__chatLayout(); } catch (e) {}
     // 头像（自定义优先；没有就用默认）
@@ -272,13 +273,10 @@
   // ---- 用户档案 / 自定义人设 / 导出记录 ----
   (function () {
     var pt = q("profText"), ps = q("profSave"), pst = q("profState");
-    var rt = q("perText"), rs = q("perSave"), rst = q("perState");
     try {
       if (window.petChatScene.profileGet) window.petChatScene.profileGet().then(function (r) { if (r && r.ok && pt) pt.value = r.text || ""; }).catch(function () {});
-      if (window.petChatScene.personaGet) window.petChatScene.personaGet().then(function (r) { if (r && r.ok && rt) rt.value = r.text || ""; }).catch(function () {});
     } catch (e) {}
     if (ps) ps.onclick = function () { window.petChatScene.profileSet(pt ? pt.value : "").then(function (r) { if (pst) pst.textContent = r && r.ok ? "已保存 ✓" : "保存失败"; }).catch(function () {}); };
-    if (rs) rs.onclick = function () { window.petChatScene.personaSet(rt ? rt.value : "").then(function (r) { if (rst) rst.textContent = r && r.ok ? "已保存 ✓（下条消息生效）" : "保存失败"; }).catch(function () {}); };
     var ex = q("exportChat");
     if (ex) ex.onclick = function () {
       var out = ["# 大肥鱼 · 聊天记录", "", "导出时间：" + new Date().toLocaleString(), ""];

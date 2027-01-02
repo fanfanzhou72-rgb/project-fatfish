@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>Project Fatfish · Console</title>
+<title>Project Fatfish / 肥鱼计划 · 控制台</title>
 <style>
 /* ============ Project Fatfish Console · Aurora Glass ============ */
 :root{
@@ -228,26 +228,16 @@ input[type=checkbox]{accent-color:#9b82ff;width:16px;height:16px;cursor:pointer}
 .ff-toast.on{opacity:1;transform:translate(-50%,0)}
 .ff-actbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 </style>
+<link rel="stylesheet" href="./tide.css">
+<script defer src="./persona-ui.js"></script>
 </head>
-<body>
+<body class="console">
 <div class="ff-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="ff-grain" aria-hidden="true"></div>
 
 <header class="ff-head">
-  <div class="ff-brandrow">
-    <span class="ff-logo" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="20" height="20">
-        <defs><linearGradient id="fflg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#f54ea2"/><stop offset="1" stop-color="#ffb347"/>
-        </linearGradient></defs>
-        <path d="M2.5 12c3.2-4.4 7.6-6.2 11.6-4l4.6-3.4-1.1 5.2 1.1 5.2-4.6-3.4c-4 2.2-8.4.4-11.6-4z" fill="url(#fflg)" opacity=".95"/>
-        <circle cx="7.6" cy="11.1" r="1.15" fill="#07070b"/>
-      </svg>
-    </span>
-    <div class="ff-word"><b>Project Fatfish</b><span>Desktop Pet Console</span></div>
-    <div class="ff-clock"><b id="ffClockT">--:--</b><span id="ffClockD"></span></div>
-  </div>
-  <nav class="ff-dock" id="ffDock" aria-label="console tabs"></nav>
+<div class="brand"><svg viewBox="0 0 40 40" width="38" height="38"><path fill="#70e2d5" d="M3 21Q3 10 15 10Q23 10 28 20Q31 23 33 15Q29 11 35 6L36 12L40 10Q40 16 36 17Q31 33 16 32Q3 31 3 21"/><circle cx="11" cy="20" r="2" fill="#112b3e"/><path d="M14 26Q22 28 24 21" stroke="#112b3e" fill="none" stroke-width="2"/></svg><div>肥鱼计划<small>Project Fatfish</small></div></div>
+  <nav class="ff-dock" id="ffDock" aria-label="功能导航"></nav><div class="ff-clock"><b id="ffClockT"></b><span id="ffClockD"></span></div>
 </header>
 
 <main class="ff-main" id="ffMain">
@@ -279,18 +269,66 @@ var S = {
 };
 
 var TABS = [
-  { id:'home',    n:'总览',    g:'◈' },
-  { id:'menu',    n:'菜单',    g:'☰' },
-  { id:'model',   n:'模型',    g:'▣' },
-  { id:'voice',   n:'语音',    g:'♪' },
-  { id:'physics', n:'物理',    g:'⚛' },
-  { id:'face',    n:'面捕',    g:'☺' },
-  { id:'plugins', n:'插件',    g:'✦' },
-  { id:'chat',    n:'对话',    g:'✉' },
-  { id:'diary',   n:'日记',    g:'▤' },
-  { id:'sea',     n:'记忆海',  g:'✷' },
-  { id:'skills',  n:'技能',    g:'✧' },
-  { id:'ai',      n:'AI 设置', g:'⚙' }
+  {
+    "id": "home",
+    "n": "首页",
+    "g": ""
+  },
+  {
+    "id": "chat",
+    "n": "对话记录",
+    "g": ""
+  },
+  {
+    "id": "diary",
+    "n": "桌宠日记",
+    "g": ""
+  },
+  {
+    "id": "sea",
+    "n": "记忆海",
+    "g": ""
+  },
+  {
+    "id": "model",
+    "n": "模型外观",
+    "g": ""
+  },
+  {
+    "id": "voice",
+    "n": "声音设置",
+    "g": ""
+  },
+  {
+    "id": "face",
+    "n": "面部捕捉",
+    "g": ""
+  },
+  {
+    "id": "physics",
+    "n": "物理效果",
+    "g": ""
+  },
+  {
+    "id": "skills",
+    "n": "技能",
+    "g": ""
+  },
+  {
+    "id": "plugins",
+    "n": "插件管理",
+    "g": ""
+  },
+  {
+    "id": "ai",
+    "n": "AI设置",
+    "g": ""
+  },
+  {
+    "id": "menu",
+    "n": "全部功能",
+    "g": ""
+  }
 ];
 var SUB = {
   home:    '她的状态，一屏看完 · 每 4 秒自动刷新',
@@ -389,6 +427,7 @@ async function loadTab(tab){
   }
   if (tab === 'voice') S.tts = await safe(function(){ return TTS.getConfig(); }, '语音配置读取失败');
   if (tab === 'home') {
+    S.qq = (await safe(()=>PLG.qqStatus(),null))?.status;
     S.tts    = await safe(function(){ return TTS.getConfig(); }, null);
     S.face   = await safe(function(){ return FACE.get(); }, null);
     S.plugs  = await safe(function(){ return PLG.list(); }, null);
@@ -422,60 +461,63 @@ async function pollHome(){
   try {
     await loadTab('home');
     if (S.tab !== 'home') return;
-    var snap = JSON.stringify([S.stats, S.tts, S.face, S.plugs, S.active, S.physics]);
-    if (snap !== homeSnap) { homeSnap = snap; render(); }
-  } catch (e) {}
-  pollBusy = false;
+    var snap = JSON.stringify([S.stats, S.tts, S.face, S.plugs, S.active, S.physics, Date.now()-S.qq?.ts<90000, S.qq?.listening, S.qq?.onebotOk]);
+    if (snap !== homeSnap && !$view.contains(document.activeElement)) { homeSnap = snap; if (S.tab==='home') render(); }
+  } finally { pollBusy = false; }
 }
 
 /* ================= 页面渲染 ================= */
 
 /* ---- 01 总览 ---- */
+function icon(id){
+  const paths = {
+    home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',
+    chat:'M21 11A9 8 0 0 1 9 19L3 21 4 15A9 8 0 1 1 21 11ZM8 11H16',
+    diary:'M6 3H20V21H6Q3 21 3 18V6Q3 3 6 3M3 18Q3 15 6 15H20M8 8H15',
+    sea:'M2 9Q4 5 8 9T15 9T22 9M2 16Q4 12 8 16T15 16T22 16',
+    model:'M3 7 12 2 21 7V17L12 22 3 17ZM3 7 12 12 21 7M12 12V22',
+    voice:'M3 10V14M7 6V18M12 2V22M17 7V17M21 10V14',
+    physics:'M2 8H13A3 3 0 1 0 10 5M2 12H19A2 2 0 1 0 17 10M2 16H12A3 3 0 1 1 9 19',
+    face:'M3 8V3H8M16 3H21V8M21 16V21H16M8 21H3V16M8 9V11M16 9V11M9 15Q12 18 15 15',
+    plugins:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM17 14V21M14 17H21',
+    skills:'M10 3Q10 12 2 13Q10 14 10 22Q11 14 19 13Q11 12 10 3ZM18 2V8M15 5H21',
+    ai:'M3 6H6M10 6H21M3 18H14M18 18H21M6 4H10V8H6ZM14 16H18V20H14Z',
+    menu:'M4 5H20M4 12H20M4 19H20',
+    heart:'M12 21C-8 7 7-2 12 6C17-2 32 7 12 21Z',
+    arrow:'M4 12H20M14 6L20 12 14 18', qq:'M5 16C1 21 2 13 5 10C5-1 19-1 19 10C22 13 23 21 19 16Q18 21 12 21Q6 21 5 16ZM6 11Q12 14 18 11'
+  };
+  return '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>';
+}
 function vHome(){
+  const s=S.stats||{}, m=s.mood||{}, t=S.tts||{}, q=S.qq;
+  const meter=[['mood','心情'],['energy','精力'],['intimacy','亲密度'],['focus','专注'],['trust','信任']].map(([k,label])=>{
+    const n=Number.isFinite(m[k]) ? Math.round(Math.min(100,Math.max(0,m[k]))) : null;
+    return '<div class="ff-bar-row"><span class="bl">'+label+'</span><div class="bt2"><i style="width:'+(n||0)+'%"></i></div><span class="bv">'+(n??'—')+'</span></div>';
+  }).join('');
+  const shortcut=(id,label,val,att)=>'<button class="route" '+(att||'data-tab="'+id+'"')+'><i>'+icon(id)+'</i><span>'+label+'<small>'+esc(val)+'</small></span>'+icon('arrow')+'</button>';
+  return '<div class="topline"><h1>我的桌宠</h1><span>'+(S.stats?'一起度过了 '+nn(s.days)+' 天':'正在读取桌宠状态')+'</span></div>'+
+    '<section class="ocean"><div class="identity"><img src="./avatar-ai.png" alt=""><span>当前人格<b data-persona-name>读取中…</b></span></div>'+
+    '<div class="actions"><button class="bright" data-act="openChat">'+icon('chat')+'开始聊天</button><button data-persona>'+icon('heart')+'调整人格</button></div></section>'+
+    (s.ttsError?bannerHTML('语音服务异常，请到「声音设置」检查。','warn'):'')+
+    '<div class="ff-cols overview">'+panel('当前状态',meter,esc(s.face?.emotion||'平常'))+
+    panel('常用功能','<div class="routes">'+
+      shortcut('model','更换模型',S.active?.active?.label||'模型库')+
+      shortcut('voice','声音设置',t.enabled?'已开启 · '+nn(t.speed)+' 倍速':'语音关闭')+
+      shortcut('qq','QQ 接入',q && Date.now()-q.ts<90000 ? (q.onebotOk&&q.listening?'已连接':'未连接'):'查看连接','data-act="qqOpen"')+
+      shortcut('diary','桌宠日记',(s.diary||[]).length+' 篇日记')+'</div>')+'</div>'+
+    '<details class="extra"><summary>查看运行详情</summary>'+vDetails()+'</details>';
+}
+
+function vDetails(){
   var s = S.stats || {}, t = S.tts || {}, f = S.face || {}, ph = S.physics || {};
-  var md = s.mood || {}, f0 = s.face || {};
+  var f0 = s.face || {};
   var ps = (S.plugs && S.plugs.plugins) || [];
-  var act = S.active && S.active.active;
   var props = Object.keys(f0.props || {}).filter(function(k){ return f0.props[k]; });
 
-  var bars = [['mood','心情'],['energy','精力'],['intimacy','亲密度'],['focus','专注'],['trust','信任']].map(function(pr){
-    var v = Math.max(0, Math.min(100, Number(md[pr[0]]) || 0));
-    return '<div class="ff-bar-row' + (v < 25 ? ' is-warn' : '') + '"><span class="bl">' + pr[1] + '</span>'
-      + '<div class="bt2"><i style="width:' + v + '%"></i></div><span class="bv">' + Math.round(v) + '</span></div>';
-  }).join('');
-
-  var statCard = function(k, v, small){
-    return '<div class="ff-stat"><div class="k">' + esc(k) + '</div><div class="v">' + v + (small ? '<small>' + esc(small) + '</small>' : '') + '</div></div>';
-  };
-
-  var banner = '';
-  if (s.ttsError) banner = bannerHTML('语音服务异常：' + s.ttsError + '（去「语音」页可启动，启动后约 20~45 秒自动拉起）', 'warn');
-  else if (!S.stats) banner = bannerHTML('暂时读不到桌宠数据（桥未连接或桌宠未运行），每 4 秒自动重试…', 'warn');
-
-  return viewHead(1)
-    + banner
-    + '<div class="ff-cols">'
-    + '<div class="ff-hero"><div class="ff-hl">Days Together · 相处记录</div>'
-    + '<div class="ff-hnum">' + nn(s.days) + '<small>天</small></div>'
-    + '<div class="ff-hsub">对话 ' + nn(s.chats) + ' 次 · 日记 ' + ((s.diary || []).length) + ' 篇 · 技能 ' + ((s.skills || []).length) + ' 个</div></div>'
-    + '</div>'
-    + '<div class="ff-stats" style="margin-bottom:14px">'
-    + statCard('当前模型', esc((act && (act.label || act.id)) || '—'))
-    + statCard('语音', t.enabled ? ('开 · ' + nn(t.speed) + '×') : '关')
-    + statCard('插件', ps.filter(function(p){ return p.enabled; }).length + '<small>/ ' + ps.length + ' 启用</small>')
-    + statCard('面捕', f.enabled ? '运行中' : '关')
-    + '</div>'
-    + '<div class="ff-cols">'
-    + panel('情绪值 Mood', bars)
-    + '<div>'
-    + panel('现在的她 Her', kv('情绪', esc(f0.emotion || '平常')) + kv('装扮', props.length ? esc(props.join(' · ')) : '无') + kv('体型', esc(f0.body || '默认')) + kv('手势', esc(f0.gesture || 'default')))
-    + '<div style="height:14px"></div>'
-    + panel('物理 Physics', kv('强度 / 风力', nn(ph.strength) + ' / ' + nn(ph.wind), true) + kv('拖拽 / 帧率', nn(ph.dragging) + ' / ' + nn(ph.fps), true) + kv('模式 / 冻结', esc(ph.mode || '—') + ' / ' + (ph.freeze ? '是' : '否'), true))
-    + '<div style="height:14px"></div>'
-    + panel('语音 Voice', kv('音色 / 语速', (t.refAudio ? '自定义' : '直出') + ' / ' + nn(t.speed) + '×', true) + kv('音量 / 口型', nn(t.volume) + ' / ' + nn(t.mouthGain), true) + kv('点击朗读', t.speakClick ? '开' : '关', true))
-    + '</div>'
-    + '</div>'
-    + '<div class="ff-cols"><div class="ff-span2">' + panel('快捷操作 Quick', '<div class="ff-actbar"><button class="ff-btn pri" data-act="openChat">◈ 打开场景聊天（大窗）</button></div>') + '</div></div>';
+  return '<div class="ff-cols">'+panel('外观详情', kv('情绪', esc(f0.emotion || '平常')) + kv('装扮', props.length ? esc(props.join(' · ')) : '无') + kv('体型', esc(f0.body || '默认')) + kv('手势', esc(f0.gesture || 'default')))
+    + panel('物理参数', kv('强度 / 风力', nn(ph.strength) + ' / ' + nn(ph.wind), true) + kv('拖拽 / 帧率', nn(ph.dragging) + ' / ' + nn(ph.fps), true) + kv('模式 / 冻结', esc(ph.mode || '—') + ' / ' + (ph.freeze ? '是' : '否'), true))
+    + panel('语音参数', kv('音色 / 语速', (t.refAudio ? '自定义' : '直出') + ' / ' + nn(t.speed) + '×', true) + kv('音量 / 口型', nn(t.volume) + ' / ' + nn(t.mouthGain), true) + kv('点击朗读', t.speakClick ? '开' : '关', true))
+    + panel('相处记录',kv('对话次数',nn(s.chats))+kv('已启用插件',ps.filter(p=>p.enabled).length+' / '+ps.length)+kv('面部捕捉',f.enabled?'已开启':'已关闭'))+'</div>';
 }
 
 /* ---- 02 菜单 ---- */
@@ -512,8 +554,9 @@ function vMenu(){
   if (!tree.length) return viewHead(2) + '<div class="ff-empty">菜单还没读到（桌宠进程可能没起）</div>';
   var h = viewHead(2)
     + '<div class="ff-panel" style="margin-bottom:14px"><div class="ff-actbar">'
+    + '<input id="menuSearch" type="search" aria-label="搜索全部功能" placeholder="输入功能名，如 截图、声音、QQ">'
     + '<button class="ff-btn" data-act="mExpand">全部展开</button><button class="ff-btn" data-act="mCollapse">全部收起</button>'
-    + '<span class="ff-note" style="margin-left:6px">点叶子 = 触发一次托盘菜单；勾选态自动回报</span>'
+    + '<span class="ff-note" style="margin-left:6px">点击选项即可执行</span>'
     + '</div></div><div class="ff-mgrid">';
   tree.forEach(function(it, i){
     if (!it || it.type === 'separator') return;
@@ -527,6 +570,23 @@ function vMenu(){
   });
   return h + '</div>';
 }
+document.addEventListener('input', e => {
+  if(e.target.id!=='menuSearch') return;
+  const term=e.target.value.trim().toLowerCase();
+  const grid=$view.querySelector('.ff-mgrid');
+  if(!grid.dataset.search && term) captureMenuOpen();
+  grid.dataset.search=term;
+  for(const leaf of grid.querySelectorAll('.ff-leaf, .ff-mslider')){
+    let label=leaf.textContent;
+    for(let d=leaf.closest('details'); d; d=d.parentElement.closest('details')) label+=' '+d.querySelector('summary').textContent;
+    (leaf.closest('.ff-leaf-flat')||leaf).hidden=!label.toLowerCase().includes(term);
+  }
+  for(const d of grid.querySelectorAll('details')){
+    d.hidden=!!term && !d.querySelector('.ff-leaf:not([hidden]),.ff-mslider:not([hidden])');
+    d.open=term ? !d.hidden : !!S.menuOpen[d.dataset.gkey];
+  }
+  grid.classList.toggle('empty',!!term&&!grid.querySelector('.ff-leaf-flat:not([hidden]),details:not([hidden])'));
+});
 function restoreMenuOpen(){
   document.querySelectorAll('details[data-gkey]').forEach(function(d){
     if (S.menuOpen[d.getAttribute('data-gkey')]) d.open = true;
@@ -666,8 +726,8 @@ function vChat(){
     var me = x.role === 'user';
     return '<div class="ff-msg' + (me ? ' me' : '') + '"><span class="who">' + esc(x.role || '') + '</span><span class="bub">' + esc(t).slice(0, 500) + '</span></div>';
   }).join('') : '<div class="ff-empty">还没有对话记录</div>';
-  return viewHead(8)
-    + panel('正在回复 Live', '<div class="ff-stream" id="ffStream" style="display:none"><b>Streaming</b><span id="ffStreamOut"></span></div><div id="ffHist" class="ff-chat-scroll">' + list + '</div>')
+  return viewHead(8) + '<div class="chat-actions"><button class="ff-btn pri" data-act="openChat">打开场景聊天</button><button class="ff-btn" data-persona>调整人格</button></div>'
+    + panel('最近对话', '<div class="ff-stream" id="ffStream" style="display:none"><b>Streaming</b><span id="ffStreamOut"></span></div><div id="ffHist" class="ff-chat-scroll">' + list + '</div>')
     + '<div class="ff-sendrow"><input id="ffChatIn" type="text" placeholder="和她说点什么…（Enter 发送）" autocomplete="off"><button class="ff-btn pri" data-act="chatSend">发送 ✉</button></div>';
 }
 
@@ -722,13 +782,13 @@ function vAi(){
     + panel('接入 Endpoint', '<div class="ff-kv"><span class="k">API Key</span><span class="v"><input id="ffKey" type="password" autocomplete="off" placeholder="' + esc(s.hasKey ? ('已设置（来源 ' + (s.keySource || 'config') + '）· 留空不改动') : 'sk-…') + '"></span></div>'
       + kv('接口地址', '<input id="ffUrl" type="text" value="' + esc(s.baseURL || '') + '">')
       + kv('模型', '<input id="ffModel" type="text" value="' + esc(s.model || '') + '">')
-      + kv('人设', '<textarea id="ffPersona" placeholder="留空用默认「大肥鱼」">' + esc(s.personaIsDefault ? '' : (s.persona || '')) + '</textarea>'))
+      + kv('当前人格', '<button class="ff-btn" data-persona><span data-persona-name></span> · 编辑</button>'))
     + panel('生成 Generation', kv('温度', '<input id="ffTemp" type="number" step="0.05" min="0" max="2" style="max-width:130px" value="' + (s.temperature == null ? 0.8 : s.temperature) + '">')
       + kv('单条上限', '<input id="ffMax" type="number" step="50" min="50" style="max-width:130px" value="' + (s.maxTokens == null ? 1200 : s.maxTokens) + '"> tokens')
       + kv('Key 状态', '<span class="ff-chip ' + (s.hasKey ? 'ok' : 'off') + '">' + (s.hasKey ? '已配置 Key' : '还没配置 Key') + '</span>')
       + kv('操作', '<div class="ff-actbar"><button class="ff-btn pri" data-act="aiSave">保存</button><button class="ff-btn danger" data-act="aiClear">清空 API Key</button></div>'))
     + '</div>'
-    + panel('说明 Notes', '<div class="ff-note">思考模式固定关闭（thinking disabled）—— 桌宠要的是首字快。<br>记忆库在本地 sqlite，Key 与记忆都不出本机。</div>');
+    + panel('说明 Notes', '<div class="ff-note">日常对话由内置 DSH 处理。人格在首页统一编辑，保存后也会用于 QQ 回复。</div>');
 }
 
 var VIEWS = { home:vHome, menu:vMenu, model:vModel, voice:vVoice, physics:vPhysics, face:vFace, plugins:vPlugins, chat:vChat, diary:vDiary, sea:vSea, skills:vSkills, ai:vAi };
@@ -736,6 +796,7 @@ var VIEWS = { home:vHome, menu:vMenu, model:vModel, voice:vVoice, physics:vPhysi
 /* ================= 渲染 / 导航 ================= */
 var $view, $dock, $main;
 function render(){
+  var oldScroll=$main.scrollTop, expanded=$view.querySelector('.extra[open]');
   var t = S.tab;
   $view.innerHTML = (VIEWS[t] || vHome)();
   $view.classList.remove('ff-view'); void $view.offsetWidth; $view.classList.add('ff-view');
@@ -746,10 +807,13 @@ function render(){
     if (S.streaming) showStream(S.streaming);
   }
   [].forEach.call($dock.children, function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === t); });
-  $main.scrollTop = 0;
+  if(t==='home'&&expanded) $view.querySelector('.extra').open=true;
+  $main.scrollTop = t==='home' ? oldScroll : 0;
+  window.refreshPersonaLabels?.();
   if (t === 'voice') runProbe();
 }
 async function go(tab){
+  if(S.tab!==tab) $main.scrollTop=0;
   S.tab = tab; render();
   await loadTab(tab);
   if (S.tab === tab) render();
@@ -816,7 +880,6 @@ async function actAiSave(){
   var patch = {
     baseURL: (document.getElementById('ffUrl').value || '').trim(),
     model: (document.getElementById('ffModel').value || '').trim(),
-    persona: (document.getElementById('ffPersona').value || '').trim(),
     temperature: Number(document.getElementById('ffTemp').value),
     maxTokens: Number(document.getElementById('ffMax').value)
   };
@@ -880,6 +943,7 @@ document.addEventListener('click', async function(ev){
   var act = el.getAttribute('data-act');
   try {
     switch (act) {
+      case 'qqOpen': PC.openQQPanel(); return;
       case 'openChat':   PC.openChatScene(); return;
       case 'leaf':       await actLeaf(el); return;
       case 'mgo':        await menuGo(el.getAttribute('data-label')); return;
@@ -969,7 +1033,7 @@ function tickClock(){
   var pad = function(x){ return String(x).padStart(2, '0'); };
   var t = document.getElementById('ffClockT'), dd = document.getElementById('ffClockD');
   if (t) t.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes());
-  if (dd) dd.textContent = d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + ' · FATFISH OS';
+  if (dd) dd.textContent = d.getFullYear() + '.' + pad(d.getMonth() + 1) + '.' + pad(d.getDate()) + "";
 }
 setInterval(tickClock, 20000);
 setInterval(pollHome, 4000);
@@ -979,7 +1043,7 @@ $dock = document.getElementById('ffDock');
 $main = document.getElementById('ffMain');
 $view = document.getElementById('ffView');
 $dock.innerHTML = TABS.map(function(t){
-  return '<button class="ff-pill" data-tab="' + t.id + '"><i>' + t.g + '</i>' + esc(t.n) + '</button>';
+  return '<button class="ff-pill" data-tab="' + t.id + '">' + icon(t.id) + esc(t.n) + '</button>';
 }).join('');
 tickClock();
 go('home');

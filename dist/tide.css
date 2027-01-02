@@ -1,0 +1,118 @@
+/* Project Fatfish / 肥鱼计划 */
+:root{
+  color-scheme:dark;--bg:#091524;--bg0:#091524;--bg1:#102137;--tx:#edf6ff;--dim:#a9bdd2;--dim2:#89a4bf;
+  --mint:#73e4d5;--line:#23394f;--line2:#385878;--ig:linear-gradient(115deg,#18798a,#216193);
+  --ig-soft:#103442;--r-lg:17px;--r-md:12px;--r-sm:9px
+}
+button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.console{display:grid;grid-template-columns:183px minmax(0,1fr);grid-template-rows:100%;font-size:14px}
+.ff-aurora,.ff-grain,.qq .bg,.ff-kick,.ff-pt:before{display:none}
+.ff-head{display:flex;flex-direction:column;background:#0d1c2e;border:0;border-right:1px solid var(--line);padding:0 14px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:9px;margin:23px 5px 25px;font-weight:bold;letter-spacing:.08em;font-size:17px;line-height:1.35}
+.brand small{display:block;color:var(--dim2);font:11px/1.5 'Segoe UI';letter-spacing:.05em}
+.ff-dock{display:grid;padding:0;gap:3px}
+.ff-pill,.ff-pill:hover,.ff-pill.on{gap:13px;box-shadow:none;transform:none;border:0;border-radius:10px;padding:0 15px;height:clamp(34px,5.4vh,46px);font-size:14px;font-weight:500}
+.ff-pill{background:none}
+.ff-pill.on{background:#163d4a;color:var(--mint);font-weight:650}
+.ff-pill:nth-child(5),.ff-pill:nth-child(9){margin-top:19px}
+.ff-pill:nth-child(5):before,.ff-pill:nth-child(9):before{content:'';position:absolute;inset:-12px 10px auto;height:1px;background:var(--line)}
+.ff-clock{display:flex;gap:10px;align-items:center;justify-content:center;margin:auto 0 0;padding:16px 0;color:var(--dim)}
+.ff-clock b{font-size:13px}.ff-clock span{font-size:11px}
+.ff-main{padding:clamp(16px,3.5vh,32px) clamp(22px,3vw,48px) 32px;min-width:0}
+.ff-wrap{max-width:1180px}
+.ff-view{animation:none}
+.ff-vh h1,.topline h1{font-size:25px;line-height:1.4;letter-spacing:.03em;margin:0}
+.ff-vh p{font-size:14px;margin-top:5px}
+.topline{display:flex;align-items:center;justify-content:space-between;margin-bottom:17px}
+.topline span{font-size:13px;color:var(--dim)}
+.ocean{border-radius:21px;border:1px solid #30516a;background:#102440 url('./tide.svg') no-repeat right center;background-size:cover;min-height:210px;aspect-ratio:3.56;max-height:330px;display:flex;justify-content:center;flex-direction:column;gap:26px;padding:24px 4%;margin-bottom:19px;box-shadow:0 12px 30px #020c171f}
+.identity,.actions,.chat-actions,.character-head,.bottom,.chips{display:flex;align-items:center;gap:12px}
+.identity img,.character-head img{width:64px;height:64px;object-fit:cover;border:2px solid #c4faff99;border-radius:50%}
+.identity span{color:#bfd6e8;font-size:13px}
+.identity b{display:block;color:white;font-size:clamp(20px,2.35vw,30px);font-weight:650;max-width:29vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actions button,.character button,.scene #ui header button,.scene #setPanel [data-persona]{border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 17px;font:600 14px/1.45 "Microsoft YaHei UI";border:1px solid #456580;background:#183552;color:var(--tx);cursor:pointer;transition:background .16s}
+.actions button:hover,.character button:hover,.scene #ui header button:hover,.route:hover{background:#264860}
+button.bright,button.bright:hover,.scene #send,.qq .btn.pri,.ff-btn.pri{background:var(--mint);color:#082c39;border-color:transparent;box-shadow:none}
+button.bright:hover,.ff-btn.pri:hover{background:#a3f9e9}
+.ff-panel,.qq .box{background:#102137;border-color:var(--line);padding:20px 22px}
+.ff-panel.ff-lift:hover{transform:none;box-shadow:none}
+.ff-pt{font-size:16px;font-weight:650;letter-spacing:.02em;color:var(--tx);text-transform:none;margin-bottom:15px}
+.ff-pt .ff-ptx{color:var(--mint);font-size:13px;font-weight:400}
+.overview{align-items:stretch;gap:18px}
+.overview .ff-panel{display:flex;flex-direction:column}
+.overview .ff-bar-row{flex:1;min-height:29px;margin:0;font-size:13px}
+.overview .bt2{height:6px;background:#243e54}
+.overview .bt2 i{background:var(--mint);box-shadow:none}
+.overview .ff-bar-row:nth-child(3) i{background:#8dbeff}
+.overview .ff-bar-row:nth-child(4) i{background:#ffaeaf}
+.overview .ff-bar-row:nth-child(5) i{background:#eac282}
+.overview .ff-bar-row:nth-child(6) i{background:#b4afff}
+.routes{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.route{min-width:0;display:flex;align-items:center;gap:10px;text-align:left;background:#182e46;border:1px solid #243f57;padding:12px;border-radius:12px;cursor:pointer;color:var(--tx);font:600 14px/1.6 "Microsoft YaHei UI"}
+.route i{display:grid;place-content:center;color:var(--mint)}
+.route:nth-child(2) i{color:#b4afff}.route:nth-child(3) i{color:#8dbeff}.route:nth-child(4) i{color:#ffcc9a}
+.route span{min-width:0;flex:1}.route small{font-size:12px;font-weight:400;color:var(--dim);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.route>svg{width:14px;color:var(--dim2)}
+.extra summary{cursor:pointer;color:var(--dim);padding:4px 0 13px;font-size:13px}
+.chat-actions{margin-bottom:16px}
+.qq .kick,.qq h1{color:var(--mint);letter-spacing:.025em}
+.qq .wrap{padding:22px 26px}.qq .btn,.ff-btn{border-radius:9px}
+.scene #ui header,.scene footer{background:#0e2034e6;border:1px solid #354e69;box-shadow:0 8px 26px #07152238}
+.scene #ui header{padding:8px 12px;border-radius:15px;font-weight:600;font-size:14px}
+.scene #ui header button,.scene #setPanel [data-persona]{font-size:13px;padding:6px 11px;margin:0}
+.scene #ui header [data-persona]{color:var(--mint);background:#113843;border-color:#25646f}
+.scene [data-persona-name]{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:19vw}
+.scene .row.user,.scene .msg.user .row{background:#155e72}
+.scene #list{padding-top:83px}.scene #inp{background:transparent;font-size:14px}
+.scene #setPanel{background:#102137}
+.scene #setPanel button:not([data-persona]){background:#205171}
+.character{color:var(--tx);width:min(820px,95vw);max-height:94vh;background:#102137;border:1px solid #35516b;border-radius:20px;padding:22px 26px;box-shadow:0 25px 100px #010c1d99;font:14px/1.6 "Microsoft YaHei UI";overflow:auto}
+.character::backdrop{background:#030e1aba;backdrop-filter:blur(5px)}
+.character-head img{width:48px;height:48px}.character h2{font-size:21px;margin:0}
+.character small{display:block;color:var(--dim);font-size:12px}
+.character #dismiss{margin-left:auto;font-size:23px;padding:0 9px;background:none;border:0}
+.studio{display:grid;grid-template-columns:1.48fr 1fr;gap:24px;margin:20px 0}
+.studio label{font-weight:600;display:block;margin-bottom:9px;color:#eaf3ff}
+.character textarea,.character input{display:block;width:100%;color:#edf6ff;border:1px solid #335168;border-radius:10px;background:#091a2c;padding:12px;font:14px/1.8 "Microsoft YaHei UI";margin-bottom:9px}
+.character textarea{height:clamp(185px,40vh,420px);max-height:none;resize:vertical}
+.character #locked:not([hidden]){display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;color:var(--mint)}
+.character #locked b{max-width:65%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.character button{padding:8px 15px;font-size:13px}
+.character button:disabled{opacity:.48;cursor:default}
+.character #unlock,.character .chips button{font-size:12px;font-weight:400;padding:5px 9px;border-radius:8px}
+.chips{gap:6px;flex-wrap:wrap}
+.preview{background:#123442;padding:15px;border-radius:12px;margin:16px 0;overflow-wrap:anywhere}
+.preview strong{display:block;color:var(--mint);font-size:18px;margin:5px 0}
+.preview p{margin:0;color:#d6e6ed;line-height:1.8}
+.bottom{border-top:1px solid var(--line2);padding-top:16px}
+.bottom span{margin-right:auto;color:var(--mint);font-size:13px;flex:1;overflow-wrap:anywhere}
+@media(max-height:660px){.brand{margin:13px 5px}.ff-clock{padding:9px 0}.ocean{min-height:180px;max-height:207px;margin-bottom:12px}.topline{margin-bottom:10px}.overview .ff-panel{padding:14px 17px}.ff-pt{margin-bottom:10px}.overview{margin-bottom:8px}}
+@media(max-width:790px){.scene #ui header{flex-wrap:wrap;gap:4px;right:12px}.scene #ui header button{padding:5px 7px}.scene #list{padding-top:108px}.studio{grid-template-columns:1fr}.character{padding:14px}}
+
+.qq summary,.scene #setPanel summary{padding:11px 0;color:var(--mint);cursor:pointer}
+.qq .bt{font-size:15px;font-weight:600;color:var(--tx);letter-spacing:.02em}.qq .box{padding:16px 18px}.qq h1{font-size:27px}
+.qq .v{min-width:0;overflow-wrap:anywhere}.qq #v-last{max-height:90px;overflow:auto}
+.scene #setPanel h3{background:#102137}.scene #setPanel .grp{color:var(--mint);letter-spacing:.03em;font-size:14px}
+#menuSearch{background:#091a2c;border:1px solid #335168;padding:9px 13px;border-radius:9px;flex:1;color:var(--tx);font:inherit}
+.ff-mgrid [hidden]{display:none!important}.ff-mgrid.empty:after{content:"没有找到匹配的功能";color:var(--dim)}
+.ff-mgrid[data-search]:not([data-search=""]) .ff-msep{display:none}
+.character #card{font-family:"Microsoft YaHei UI",sans-serif}.scene #inp{font-family:"Microsoft YaHei UI",sans-serif}
+.character #styles{margin:0 0 9px;color:var(--dim);font-size:12px}
+.character #card{height:clamp(155px,35vh,390px)}
+
+.scene{
+  background:
+    radial-gradient(ellipse 62% 85% at 52% 62%,#1c4162aa,transparent 68%),
+    linear-gradient(122deg,transparent 25%,#79faff10 25.1%,transparent 32%,transparent 40%,#79faff0e 40.1%,transparent 44%,transparent 49%,#79faff13 49.1%,transparent 62%),
+    radial-gradient(ellipse 95% 108% at 60% -20%,#31859b 0%,#173c60 50%,#0d1b32 100%);
+}
+.scene:before,.scene:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1}
+.scene:before{background:
+  radial-gradient(circle at 37px 23px,#a0ffee80 1px,transparent 2px) 0 0/241px 149px,
+  radial-gradient(circle at 134px 95px,#afffff54 1px,transparent 2px) 0 0/173px 223px,
+  radial-gradient(circle at 16px 80px,#b4faff62 .5px,transparent 1px) 0 0/89px 131px}
+.scene:after{background:radial-gradient(ellipse at 6% 102%,#071627 0 14%,transparent 14.2%),radial-gradient(ellipse at 110% 102%,#071627 0 22%,transparent 22.2%),linear-gradient(transparent 70%,#0a1b31)}
+.scene #ui header{max-width:calc(100vw - 24px)}
+.scene #setMask:not(.on){visibility:hidden}
+.scene #setPanel .ta{font-size:14px}
+.scene #setPanel #profText{height:100px}

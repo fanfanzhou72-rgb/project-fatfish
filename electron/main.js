@@ -771,7 +771,7 @@ function openConsole() {
     if (consoleWin && !consoleWin.isDestroyed()) { consoleWin.show(); consoleWin.focus(); return; }
     consoleWin = new BrowserWindow({
       width: 1080, height: 720, minWidth: 940, minHeight: 620,
-      title: "大肥鱼 · 控制台",
+      title: "Project Fatfish / 肥鱼计划 · 控制台",
       backgroundColor: "#191b26",
       autoHideMenuBar: true,
       show: false,
@@ -800,7 +800,7 @@ function openQQPanel() {
     if (qqWin && !qqWin.isDestroyed()) { qqWin.show(); qqWin.focus(); return; }
     qqWin = new BrowserWindow({
       width: 940, height: 800, minWidth: 780, minHeight: 560,
-      title: "大肥鱼 · QQ 接入",
+      title: "Project Fatfish / 肥鱼计划 · QQ 接入",
       backgroundColor: "#0a0a12",
       autoHideMenuBar: true,
       show: false,
@@ -842,7 +842,7 @@ function openChatScene() {
     if (chatSceneWin && !chatSceneWin.isDestroyed()) { chatSceneWin.show(); chatSceneWin.focus(); hidePetForScene(); return; }
     chatSceneWin = new BrowserWindow({
       width: 980, height: 780, minWidth: 640, minHeight: 480,
-      title: "大肥鱼 · 聊天",
+      title: "Project Fatfish / 肥鱼计划 · 聊天",
       backgroundColor: "#0b1222",
       autoHideMenuBar: true,
       show: false,
@@ -863,6 +863,7 @@ function openChatScene() {
 }
 
 // 控制台数据：相处天数 / 对话数 / 日记列表 / 技能 / 版本
+ipcMain.on("console:qq-open", () => openQQPanel());
 ipcMain.on("console:chat-scene-open", () => { try { openChatScene(); } catch (e) {} });
 
 // ---- 聊天场景窗：背景 + 图库 + 可调参数（亮度/模糊/饱和度/压暗/适应/位置/轮播）----
@@ -1032,8 +1033,48 @@ function sceneFile(name) { return path.join(app.getPath("userData"), name); }
 ipcMain.handle("chatscene:touch", () => { try { interactionAt = Date.now(); moodBump("touch"); return { ok: true }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } });
 ipcMain.handle("chatscene:profile-get", () => { try { return { ok: true, text: fs.existsSync(sceneFile("user-profile.md")) ? fs.readFileSync(sceneFile("user-profile.md"), "utf8") : "" }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } });
 ipcMain.handle("chatscene:profile-set", (_e, text) => { try { fs.writeFileSync(sceneFile("user-profile.md"), String(text == null ? "" : text), "utf8"); return { ok: true }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } });
-ipcMain.handle("chatscene:persona-get", () => { try { return { ok: true, text: fs.existsSync(sceneFile("chat-persona.txt")) ? fs.readFileSync(sceneFile("chat-persona.txt"), "utf8") : "" }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } });
-ipcMain.handle("chatscene:persona-set", (_e, text) => { try { fs.writeFileSync(sceneFile("chat-persona.txt"), String(text == null ? "" : text), "utf8"); return { ok: true }; } catch (e) { return { ok: false, error: String((e && e.message) || e) }; } });
+// 聊天与控制台共用同一张卡。旧版只存了 ai.persona 时也可继续编辑。
+function personaText() {
+  const file = sceneFile("chat-persona.txt");
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : String(cfg.ai?.persona || "");
+}
+ipcMain.handle("chatscene:persona-get", () => {
+  try { return { ok: true, text: personaText() }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+ipcMain.handle("chatscene:persona-preview", async (_, card, text) => {
+  const { dialogueMood } = await import("./freud.mjs");
+  return dialogueMood(normalizeMood(cfg.mood), String(card), String(text), []);
+});
+ipcMain.handle("chatscene:persona-set", (_, text, previous) => {
+  const file = sceneFile("chat-persona.txt");
+  const next = String(text ?? "").trim();
+  const draft = file + ".tmp", configDraft = CFG_PATH + ".persona.tmp";
+  try {
+    const old = personaText(), existed = fs.existsSync(file);
+    if (previous !== undefined && previous !== old)
+      return { ok: false, error: "另一处已改动人格，请复制草稿后重新打开。" };
+    const ai = { ...cfg.ai };
+    if (next) ai.persona = next;
+    else delete ai.persona;
+    fs.writeFileSync(configDraft, JSON.stringify({ ...cfg, ai }, null, 2));
+    fs.writeFileSync(draft, next);
+    fs.renameSync(draft, file);
+    try { fs.renameSync(configDraft, CFG_PATH); }
+    catch (e) {
+      if (existed) fs.writeFileSync(file, old);
+      else fs.unlinkSync(file);
+      throw e;
+    }
+    cfg.ai = ai;
+    return { ok: true, text: next };
+  } catch (e) { return { ok: false, error: e.message }; }
+  finally {
+    for (const tmp of [draft, configDraft]) {
+      try { fs.unlinkSync(tmp); } catch {}
+    }
+  }
+});
 // ---- 场景聊天：图片消息持久化 —— 读回 dataUrl（只允许 chat-scene 目录下的文件）----
 ipcMain.handle("chatscene:img-read", (_e, p) => {
   try {

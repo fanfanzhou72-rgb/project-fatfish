@@ -129,7 +129,8 @@ contextBridge.exposeInMainWorld("petChatScene", {
   profileGet: () => ipcRenderer.invoke("chatscene:profile-get"),
   profileSet: (t) => ipcRenderer.invoke("chatscene:profile-set", t),
   personaGet: () => ipcRenderer.invoke("chatscene:persona-get"),
-  personaSet: (t) => ipcRenderer.invoke("chatscene:persona-set", t),
+  personaSet: (t, previous) => ipcRenderer.invoke("chatscene:persona-set", t, previous),
+  personaPreview: (card, text) => ipcRenderer.invoke("chatscene:persona-preview", card, text),
   avatarPick: (role) => ipcRenderer.invoke("chatscene:avatar-pick", role),
   avatarClear: (role) => ipcRenderer.invoke("chatscene:avatar-clear", role),
   pathForFile: (f) => { try { return webUtils.getPathForFile(f) || ""; } catch (e) { return (f && f.path) || ""; } },
@@ -207,6 +208,7 @@ contextBridge.exposeInMainWorld("petConsole", {
   menuClick: (id) => ipcRenderer.invoke("console:menu-click", id),
   menuSlide: (id, v) => ipcRenderer.invoke("console:menu-slide", id, v),
   diaryRead: (d) => ipcRenderer.invoke("console:diary-read", d),
+  openQQPanel: () => ipcRenderer.send("console:qq-open"),
   openChatScene: () => ipcRenderer.send("console:chat-scene-open"),
   memorySea: () => ipcRenderer.invoke("console:memorysea"),
 });
