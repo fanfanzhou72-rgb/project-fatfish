@@ -125,7 +125,6 @@ export function startBridge(deps) {
     const cand = [
       home + "\\.dsh\\.dshw-turn.json",
       home + "/.dsh/.dshw-turn.json",
-      "C:\\Users\\AL\\.dsh\\.dshw-turn.json",
     ];
     for (const c of cand) {
       try { if (fs.existsSync(c)) return c; } catch {}

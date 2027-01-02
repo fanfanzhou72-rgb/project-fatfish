@@ -3,7 +3,7 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const body = document.body;
   const canvas = document.querySelector('#lobbyStage');
-  let app, pet, loading, attempted, activeURL;
+  let app, pet, loading, requested, activeURL;
   let tx=0, ty=0, idleTimer;
   function followScreen(){
     if(!app || reduced.matches) return;
@@ -30,7 +30,7 @@
   }
   function visibility() {
     if(!app) return;
-    if(document.hidden || !body.classList.contains('at-home') || document.querySelector('dialog[open]')){
+    if(!pet || document.hidden || !body.classList.contains('at-home') || document.querySelector('dialog[open]')){
       app.stop();
 
     } else {
@@ -40,16 +40,27 @@
     }
   }
   async function load(url) {
-    if (!canvas || loading || !url || attempted === url) return;
-    attempted=url;
+    requested=url;
+    if (!canvas || loading) return;
+    if (pet && url===activeURL) return;
+    if (pet) {
+      app.stage.removeChild(pet);
+      pet.destroy({children:true,texture:true,baseTexture:true});
+      pet=null;
+      activeURL=null;
+      app.stop();
+      canvas.parentElement.classList.remove('ready');
+    }
+    if (!url) return;
     loading=true;
     try {
       if (!app) {
         app=new PIXI.Application({view:canvas,backgroundAlpha:0,autoDensity:true,resolution:Math.min(2,devicePixelRatio),powerPreference:'low-power',premultipliedAlpha:false});
         app.ticker.maxFPS=30;
+        app.ticker.add(()=>pet?.update(Math.min(66,app.ticker.deltaMS)));
       }
       const next=await PIXI.live2d.Live2DModel.from(url,{autoUpdate:false,autoInteract:false});
-      if (pet) {app.stage.removeChild(pet);pet.destroy({children:true,texture:true,baseTexture:true});}
+      if (requested!==url) {next.destroy({children:true,texture:true,baseTexture:true});return;}
       pet=next;
       const internal = pet.internalModel;
       const core = internal.coreModel;
@@ -75,7 +86,6 @@
         core.setParameterValueById('ParamEyeBallY',-y*.72);
       });
       app.stage.addChild(pet);
-      if(!activeURL) app.ticker.add(()=>pet?.update(Math.min(66,app.ticker.deltaMS)));
       activeURL=url;
       visibility();
       canvas.parentElement.classList.add('ready');
@@ -84,7 +94,7 @@
       canvas.parentElement.classList.remove('ready');
       app?.stop();
       console.warn('大厅模型预览不可用',e.message);
-    } finally { loading=false; }
+    } finally { loading=false; if(requested!==url) load(requested); }
   }
   if(canvas){
     addEventListener('resize',layout);

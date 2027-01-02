@@ -165,3 +165,16 @@ body:not(.at-home) .stageBox{display:none}
 .bay-toggle:disabled{cursor:default;opacity:.65}
 @media(max-width:1000px){.at-home .ff-clock{display:none}}
 @media(max-width:730px){.scene #ui header .bay-toggle{padding:4px 7px}}
+
+@media(max-height:520px){
+ .at-home .ff-head{height:58px}
+ .at-home .welcome{padding:9px 16px 5px}
+ .welcome h1{font-size:24px;line-height:1.15}
+ .welcome .personaLink{padding:5px 9px}
+ .welcome .vitals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;margin:6px 0}
+ .vitals .ff-bar-row{gap:5px;padding:0;height:20px}
+ .vitals .ff-bar-row .bl{flex-basis:44px;white-space:nowrap}
+ .at-home .routes{margin-top:7px}
+ .at-home .route i{width:44px}
+ .welcome .actions button{max-width:328px;margin:auto}
+}

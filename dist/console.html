@@ -504,14 +504,14 @@ function vHome(){
   }).join('');
   const shortcut=(id,label,val,att)=>'<button class="route" title="'+esc(val)+'" '+(att||'data-tab="'+id+'"')+'><i><img src="./marine-ui.png" alt="" draggable="false"></i><span>'+label+'<small>'+esc(val)+'</small></span>'+icon('arrow')+'</button>';
   return '<section class="welcome"><div class="day">陪伴第 <b>'+nn(s.days)+'</b> 天 <em>✦</em> '+esc(s.face?.emotion||'平常')+'</div>'+
-    '<h1>'+esc(S.active?.active?.label||'大肥鱼')+'</h1>'+
+    '<h1>'+esc(S.active?.active?.label||'还没有模型')+'</h1>'+
     '<button class="personaLink" data-persona>'+icon('heart')+'<span data-persona-name>当前人格</span><span class="edit">调整人格 ›</span></button>'+
     '<div class="vitals">'+meter+'</div>'+
     '<div class="actions"><button class="bright" data-act="openChat">'+icon('chat')+'开始聊天'+icon('arrow')+'</button></div></section>'+
     (s.ttsError?bannerHTML('语音服务异常，请到「声音设置」检查。','warn'):'')+
     '<div class="overview">'+
     '<div class="routes">'+
-      shortcut('model','更换模型',S.active?.active?.label||'模型库')+
+      shortcut('model',S.active?.active?'更换模型':'导入模型',S.active?.active?.label||'模型库')+
       shortcut('voice','声音设置',t.enabled?'已开启 · '+nn(t.speed)+' 倍速':'语音关闭')+
       shortcut('qq','QQ 接入',q && Date.now()-q.ts<90000 ? (q.onebotOk&&q.listening?'已连接':'未连接'):'查看连接','data-act="qqOpen"')+
       shortcut('diary','桌宠日记',(s.diary||[]).length+' 篇日记')+'</div></div>'+

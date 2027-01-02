@@ -136,7 +136,7 @@ const KNOWN_APPS = {
   "任务管理器": ["C:\\Windows\\System32\\Taskmgr.exe"],
   "cmd": ["C:\\Windows\\System32\\cmd.exe"],
   "控制面板": ["C:\\Windows\\System32\\control.exe"],
-  "汽水音乐": ["C:\\Users\\AL\\AppData\\Local\\Programs\\Soda Music\\SodaMusicLauncher.exe"],
+  "汽水音乐": [path.join(process.env.LOCALAPPDATA || path.join(app.getPath("home"), "AppData", "Local"), "Programs", "Soda Music", "SodaMusicLauncher.exe")],
 };
 
 /** 中文名 → 磁盘上的目录/文件名关键词。中文 App 名匹配不上英文目录，必须过一层。 */
@@ -942,7 +942,7 @@ function normalizeSend(payload) {
 function friendly(e) {
   const code = String((e && e.code) || "UNKNOWN");
   const msg = redact(e && e.message ? e.message : String(e));
-  if (code === "NO_KEY") return "还没填 API Key：右键打开控制台 → 设置，把 Key 填进去（只存在本机配置里，不进渲染进程）";
+  if (code === "NO_KEY") return "还没填 API Key：右键打开控制台 → AI设置，把 Key 填进去（只存在本机配置里，不进渲染进程）";
   if (code === "BUSY") return "上一条还在说，等它说完再发";
   if (code === "HTTP_401") return "Key 不对（401）。去设置里核对一下 Key 有没有粘全";
   if (code === "HTTP_402") return "账户余额不够了（402），去 DeepSeek 控制台看一下";
@@ -1005,7 +1005,7 @@ export function register(ctx) {
     try {
       const p = path.join(app.getPath("userData"), "config.json");
       if (!fs.existsSync(p)) return "";
-      const j = JSON.parse(fs.readFileSync(p, "utf8")) || {};
+      const j = JSON.parse(fs.readFileSync(p, "utf8").replace(/^\uFEFF/, "")) || {};
       return str(j.apiKey) || str(j.api_key) || str(j.DEEPSEEK_API_KEY) || str(j.ai && j.ai.apiKey);
     } catch (e) {
       log("读 config.json 失败", String(e));

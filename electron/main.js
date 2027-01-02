@@ -765,12 +765,20 @@ function reloadModel() {
 
 // ---------- 控制台窗口（仿 Molili 的总览面板）----------
 // 独立 BrowserWindow，加载 app://local/console.html（dist 里）
+// Windows 工作区已经按显示缩放折算为逻辑像素，且扣除了任务栏。
+function panelBounds(width, height, minWidth, minHeight) {
+  const area = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  width = Math.min(width, area.width);
+  height = Math.min(height, area.height);
+  return { width, height, minWidth: Math.min(width,minWidth), minHeight: Math.min(height,minHeight),
+    x: area.x + Math.floor((area.width-width)/2), y: area.y + Math.floor((area.height-height)/2) };
+}
 let consoleWin = null;
 function openConsole() {
   try {
     if (consoleWin && !consoleWin.isDestroyed()) { consoleWin.show(); consoleWin.focus(); return; }
     consoleWin = new BrowserWindow({
-      width: 1080, height: 720, minWidth: 940, minHeight: 620,
+      ...panelBounds(1080, 720, 940, 620),
       title: "Project Fatfish / 肥鱼计划 · 控制台",
       backgroundColor: "#191b26",
       autoHideMenuBar: true,
@@ -799,7 +807,7 @@ function openQQPanel() {
   try {
     if (qqWin && !qqWin.isDestroyed()) { qqWin.show(); qqWin.focus(); return; }
     qqWin = new BrowserWindow({
-      width: 940, height: 800, minWidth: 780, minHeight: 560,
+      ...panelBounds(940, 800, 780, 560),
       title: "Project Fatfish / 肥鱼计划 · QQ 接入",
       backgroundColor: "#0a0a12",
       autoHideMenuBar: true,
@@ -841,7 +849,7 @@ function openChatScene() {
   try {
     if (chatSceneWin && !chatSceneWin.isDestroyed()) { chatSceneWin.show(); chatSceneWin.focus(); hidePetForScene(); return; }
     chatSceneWin = new BrowserWindow({
-      width: 980, height: 780, minWidth: 640, minHeight: 480,
+      ...panelBounds(980, 780, 640, 480),
       title: "Project Fatfish / 肥鱼计划 · 聊天",
       backgroundColor: "#0b1222",
       autoHideMenuBar: true,
@@ -2357,7 +2365,7 @@ if (!gotLock) {
     if (process.env.PET_SHOT === "1") {
       // 连拍模式：从第 8 秒开始每 1.2 秒一张，共 12 张，方便抓嘲讽动作的中间帧
       let shotN = 0;
-      const shotDir = "C:\\Users\\AL\\AppData\\Local\\Temp\\pet-voice\\shots";
+      const shotDir = path.join(app.getPath("temp"), "pet-voice", "shots");
       try { fs.mkdirSync(shotDir, { recursive: true }); } catch {}
       setTimeout(() => {
         const t = setInterval(async () => {
