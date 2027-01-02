@@ -35520,6 +35520,8 @@ void main() {
     return ok;
   }
   function openMemorySeaSettings() {
+    // Standalone Fatfish does not have the DSH host settings route. Prefer its local settings overlay.
+    if (typeof window !== "undefined" && typeof window.__fatfishOpenMemorySeaSettings === "function" && window.__fatfishOpenMemorySeaSettings()) return;
     if (typeof document === "undefined") {
       mlog("无 document，跳过");
       return;

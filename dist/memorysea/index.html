@@ -82,7 +82,7 @@
       var mod = def.factory(require);
       var slots = {
         inject: function (name, fn) { try { var r = fn(); if (r && typeof r.next === 'function') r.next(); } catch (e) { console.error('[ms inject]', e); } },
-        register: function (meta, Comp) { if (meta && meta.name === 'main') window.__msPanel = Comp; }
+        register: function (meta, Comp) { if (meta && meta.name === 'main') window.__msPanel = Comp; if (meta && meta.name === 'settings.section') window.__msSettings = Comp; }
       };
       mod.apply({ slots: slots });
     }
@@ -97,7 +97,22 @@
   var wait = setInterval(function () {
     if (!window.__msPanel) { if (++waitT > 300) { clearInterval(wait); console.error('[ms] panel never registered'); } return; }
     clearInterval(wait);
-    window.ReactDOM.createRoot(document.getElementById('root')).render(window.React.createElement(window.__msPanel));
+    var React = window.React;
+    function StandaloneMemorySea() {
+      var pair = React.useState(false), settingsOpen = pair[0], setSettingsOpen = pair[1];
+      React.useEffect(function () {
+        window.__fatfishOpenMemorySeaSettings = function () { if (window.__msSettings) { setSettingsOpen(true); return true; } return false; };
+        return function () { delete window.__fatfishOpenMemorySeaSettings; };
+      }, []);
+      return React.createElement(React.Fragment, null,
+        React.createElement(window.__msPanel),
+        settingsOpen && window.__msSettings ? React.createElement('section', {
+          'data-fatfish-memorysea-settings': '1', 'aria-label': '记忆海设置',
+          style: { position:'fixed', inset:0, zIndex:2147480000, background:'#10131c', color:'#e1e8f5', overflow:'auto', padding:'16px', boxSizing:'border-box' }
+        }, React.createElement('button', { type:'button', onClick:function(){setSettingsOpen(false);}, style:{position:'sticky',top:0,zIndex:1,padding:'8px 14px',background:'#26314a',color:'#fff',border:'1px solid #4a5e80',borderRadius:'8px',cursor:'pointer'} }, '返回记忆海'), React.createElement(window.__msSettings)) : null
+      );
+    }
+    window.ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(StandaloneMemorySea));
   }, 50);
 })();
 </script>

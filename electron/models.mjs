@@ -56,6 +56,27 @@ function builtinBase(rel) {
   return cands[0];
 }
 
+// Reject truncated/bogus PNG structure; full decoder validation remains the renderer's job.
+function validPngStructure(file) {
+  let fd;
+  try {
+    fd=fs.openSync(file,'r');
+    const size=fs.fstatSync(fd).size;
+    const h=Buffer.alloc(24), c=Buffer.alloc(8);
+    if(fs.readSync(fd,h,0,24,0)!==24 || !h.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) || h.readUInt32BE(8)!==13 || h.toString('ascii',12,16)!=='IHDR' || !h.readUInt32BE(16) || !h.readUInt32BE(20)) return false;
+    let off=8, hasData=false, chunks=0;
+    while(off+12<=size && ++chunks<=100000) {
+      if(fs.readSync(fd,c,0,8,off)!==8) return false;
+      const n=c.readUInt32BE(0), type=c.toString('ascii',4,8);
+      if(off+12+n>size) return false;
+      if(type==='IDAT' && n>0) hasData=true;
+      if(type==='IEND') return n===0 && hasData && off+12===size;
+      off+=12+n;
+    }
+    return false;
+  } catch {return false;} finally {if(fd!==undefined)try{fs.closeSync(fd);}catch{}}
+}
+
 function pngSize(file) {
   try {
     const fd = fs.openSync(file, "r");
@@ -100,8 +121,10 @@ export function checkMoc3(file) {
   try {
     const fd = fs.openSync(file, "r");
     const b = Buffer.alloc(8);
-    fs.readSync(fd, b, 0, 8, 0);
+    const length=fs.fstatSync(fd).size;
+    const read=fs.readSync(fd, b, 0, 8, 0);
     fs.closeSync(fd);
+    if (length < 64 || read !== 8) return { ok:false,magic:null,version:null,error:"moc3 文件过短，可能损坏" };
     const magic = b.toString("latin1", 0, 4);
     const version = b[4];
     if (magic !== "MOC3") return { ok: false, magic, version, error: "moc3 头不是 MOC3（读到 " + JSON.stringify(magic) + "）" };
@@ -146,6 +169,11 @@ export function inspectDir(dir) {
   out.moc3Version = m.version;
   if (!m.ok) { out.error = m.error; return out; }
 
+  for (const rel of refs.Textures) {
+    if (/\.png$/i.test(rel) && !validPngStructure(path.resolve(dir,rel))) {
+      out.error = "模型 PNG 贴图损坏或不完整：" + rel; return out;
+    }
+  }
   out.textures = readTextures(dir, out.entry);
   out.sizeMB = +(dirSize(dir) / 1048576).toFixed(1);
   out.ok = true;

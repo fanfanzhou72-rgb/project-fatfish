@@ -250,7 +250,7 @@ export function buildMenuTemplate(ctx) {
       { label: "物理", enabled: false },
       {
         type: "slider", label: "物理强度", min: 0, max: 100, step: 1,
-        value: (ctx.getPhysics && ctx.getPhysics().strength) || 50,
+        value: (ctx.getPhysics && ctx.getPhysics().strength) ?? 50,
         onChange: (v) => { try { ctx.setPhysics && ctx.setPhysics({ strength: Math.round(v) }); } catch (e) { ctx.log("物理强度失败", String(e)); } },
       },
       {
@@ -260,7 +260,7 @@ export function buildMenuTemplate(ctx) {
       },
       {
         type: "slider", label: "拖拽力度", min: 0, max: 100, step: 1,
-        value: (ctx.getPhysics && ctx.getPhysics().dragging) || 60,
+        value: (ctx.getPhysics && ctx.getPhysics().dragging) ?? 60,
         onChange: (v) => { try { ctx.setPhysics && ctx.setPhysics({ dragging: Math.round(v) }); } catch (e) { ctx.log("拖拽失败", String(e)); } },
       },
       {
@@ -298,7 +298,7 @@ export function buildMenuTemplate(ctx) {
       },
       {
         type: "slider", label: "播放音量", min: 0, max: 2, step: 0.05,
-        value: (ctx.getTtsCfg && ctx.getTtsCfg().volume) || 1,
+        value: (ctx.getTtsCfg && ctx.getTtsCfg().volume) ?? 1,
         onChange: (v) => { try { ctx.setTts && ctx.setTts({ volume: Math.round(v * 100) / 100 }); } catch (e) { ctx.log("音量失败", String(e)); } },
       },
       {
@@ -388,20 +388,24 @@ export function serializeTemplate(template) {
         node.step = it.step === undefined ? 1 : Number(it.step);
         node.unit = it.unit || "";
         node.display = it.display || null;
-        if (typeof it.onChange === "function") handlers.set(node.id + ":slide", it.onChange);
+        if (node.enabled && typeof it.onChange === "function") handlers.set(node.id + ":slide", it.onChange);
       }
-      if (typeof it.click === "function") {
+      if (node.enabled && typeof it.click === "function") {
         // 把 node 一起传进去：checkbox / radio 的 click 实现要读 item.checked 判断当前状态，
         // 之前直接存 it.click 再 fn()，item 是 undefined → 抛
         // "Cannot read properties of undefined (reading 'checked')"，
         // 语音开关 / RVC 开关 / 语音设置三项因此全废。
-        handlers.set(node.id, () => it.click(node));
+        handlers.set(node.id, () => {
+          // Match native Electron checkbox semantics: clicked item carries the new checked state.
+          if (node.type === "checkbox") node.checked = !node.checked;
+          return it.click(node);
+        });
       }
       if (Array.isArray(it.submenu)) {
         // 带子菜单的父项本来就没有 click，不能因此判成禁用
         node.submenu = walk(it.submenu);
         if (!node.submenu.length) node.enabled = false;
-      } else if (typeof it.click !== "function") {
+      } else if (typeof it.click !== "function" && !(node.type === "slider" && typeof it.onChange === "function")) {
         node.enabled = false;
       }
       return node;

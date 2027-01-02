@@ -139,6 +139,11 @@ export function validateManifest(raw, opts = {}) {
     } else if (!fs.existsSync(mainAbs) || !fs.statSync(mainAbs).isFile()) {
       errors.push('main 指向的文件不存在：' + mainRel);
       mainAbs = "";
+    } else {
+      try {
+        const inside = path.relative(fs.realpathSync(dir), fs.realpathSync(mainAbs));
+        if (!inside || inside === ".." || inside.startsWith(".." + path.sep) || path.isAbsolute(inside)) { errors.push("main 真实路径越出插件目录"); mainAbs=""; }
+      } catch { errors.push("main 真实路径无法解析"); mainAbs=""; }
     }
   }
 

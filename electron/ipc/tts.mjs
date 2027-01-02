@@ -95,7 +95,9 @@ export function register(ctx) {
 
   ipcMain.handle("tts:preset-read", (_e, file) => {
     try {
-      if (!file || !fs.existsSync(file)) return { ok: false, error: "文件不存在" };
+      if (typeof file !== "string" || !Object.values(presetIndex.map).includes(file) || !fs.existsSync(file)) return {ok:false,error:"未登记的预生成音频"};
+      const dir = presetDir();
+      if (!dir || path.dirname(fs.realpathSync(file)) !== fs.realpathSync(dir) || !/^line_\d+\.wav$/i.test(path.basename(file))) return {ok:false,error:"音频路径不在预生成目录"};
       const buf = fs.readFileSync(file);
       return { ok: true, audio: buf.toString("base64"), bytes: buf.length };
     } catch (e) {

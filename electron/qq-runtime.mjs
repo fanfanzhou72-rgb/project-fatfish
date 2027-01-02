@@ -74,6 +74,34 @@ async function ports() {
     return held.map(s=>s.address().port);
   } finally {for(const s of held)s.close();}
 }
+// Only validate the managed profile and probe ports that this runtime itself must bind.
+// The report port belongs to the desktop-pet plugin, so an existing listener there is expected.
+function readConnection(root) {
+  let link;
+  try {link=read(path.join(root,"connection.json"));}
+  catch {throw Error("本机 QQ 连接配置缺失或损坏，已停止启动；请保留登录数据并修复配置。");}
+  const ports=[link?.api,link?.report,link?.web];
+  if(!ports.every(p=>Number.isInteger(p)&&p>=1&&p<=65535) || new Set(ports).size!==3 ||
+    !/^[a-f0-9]{64}$/.test(link?.access||"") || !/^[a-f0-9]{64}$/.test(link?.sign||"") || link.access===link.sign)
+    throw Error("本机 QQ 连接配置无效，已停止启动；请保留登录数据并修复配置。");
+  return link;
+}
+async function assertRuntimePortsFree(link) {
+  const held=[];
+  try {
+    // Keep both probes held until both checks finish, then release before spawning.
+    for(const [name,port] of [["OneBot API",link.api],["NapCat WebUI",link.web]]) {
+      const server=net.createServer();
+      try { await new Promise((ok,fail)=>server.once("error",fail).listen(port,local,ok)); }
+      catch(e) {
+        throw Error(e?.code==="EADDRINUSE"
+          ? `${name} 端口 ${port} 已占用；请确认已有 NapCat 或其它程序是否仍在运行。为保护现有登录状态，暂不启动第二个实例。`
+          : `${name} 端口 ${port} 无法绑定（${e?.code||"UNKNOWN"}）；已停止启动。`);
+      }
+      held.push(server);
+    }
+  } finally {await Promise.all(held.map(server=>new Promise(ok=>server.close(ok))));}
+}
 export async function configure(dest) {
   const [api,report,web]=await ports();
   const link={api,report,web,access:secret(),sign:secret()};
@@ -124,13 +152,15 @@ export function makeRuntime(userData, fetcher=fetch, bundledFile=null) {
         fs.renameSync(dest,root);
       } finally {await fs.promises.rm(tmp,{recursive:true,force:true,maxRetries:3}).catch(()=>{});}
     }
-    const link=read(path.join(root,"connection.json"));
+    const link=readConnection(root);
     if(!child){
       const manifest=read(path.join(root,"manifest.json"));
       for(const f of ["node.exe","index.js","wrapper.node","napcat/napcat.mjs"]){
         if(manifest.archive!==HASH || await digest(path.join(root,f))!==manifest.hashes[f])
           throw Error("本机 NapCat 文件已变化，已停止启动。");
       }
+      abort.signal.throwIfAborted();
+      await assertRuntimePortsFree(link);
       abort.signal.throwIfAborted();
       progress="正在启动 NapCat…";
       const env={};
