@@ -7,9 +7,10 @@
 //
 // 插件本体不在这里：它们在各自的 utilityProcess 里跑，这里只是宿主侧的门房。
 
-import { ipcMain, app, Notification, shell, dialog } from "electron";
+import { ipcMain, app, Notification, shell, dialog, net } from "electron";
 import path from "node:path";
 import fs from "node:fs";
+import { makeRuntime } from "../qq-runtime.mjs";
 import { loginImage } from "../qq-qr.mjs";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
@@ -369,6 +370,13 @@ export async function installPlugins(opts = {}) {
   }
 
   const conf = makeConfig(log);
+  const localBundle = path.join(app.isPackaged ? process.resourcesPath : path.join(ROOT,"vendor"), "NapCat.Windows.Node-4.18.42.zip");
+  const runtime=makeRuntime(userData,(url,options)=>url.includes("/XingYunStar/")
+    ? fetch(url,options) : net.fetch(url,{...options,credentials:"omit"}),localBundle);
+  app.once("before-quit",runtime.stop);
+  app.once("will-quit",runtime.stop);
+  app.once("quit",runtime.stop);
+  process.once("exit",runtime.stop);
   // 渲染进程的事件源（click / chat / motion）→ 分发给订阅的插件
   installEventBridge({ getHost: () => host, log });
 
@@ -384,6 +392,7 @@ export async function installPlugins(opts = {}) {
 
   const host = createPluginHost({
     userDataDir: userData,
+    qqRoot: runtime.root,
     pluginDirs: [userPluginsDir, exampleDir],
     includeUnderscore: process.env.PET_PLUGINS_ALL === "1",
     onlyIds: String(process.env.PET_PLUGINS_ONLY || "").split(",").map((s) => s.trim()).filter(Boolean),
@@ -403,6 +412,10 @@ export async function installPlugins(opts = {}) {
       ...makeScreenHooks({ log }),
       // 摄像头拍照（electron/ipc/camera.mjs）—— 隐藏窗口 + getUserMedia
       ...makeCameraHooks({ log }),
+      prepareQQ: async dir => {
+        if(path.resolve(dir)!==path.join(exampleDir,"qq-bridge"))throw Error("请使用随桌宠安装的 QQ 插件");
+        return runtime.prepare();
+      },
       configGet: (id) => conf.get(id),
       configSet: (id, patch) => conf.set(id, patch),
       onChange,
@@ -538,16 +551,19 @@ export async function installPlugins(opts = {}) {
       if(pick.canceled || !pick.filePaths.length)return {ok:false,canceled:true};
       const file=pick.filePaths[0];
       if(!/^NapCatWinBootMain\.exe$/i.test(path.basename(file)))return {ok:false,error:"请选择 NapCatWinBootMain.exe，不能选择 QQ.exe"};
-      conf.set("qq-bridge",{napcatBoot:file});
+      const previous=conf.get("qq-bridge");
+      conf.set("qq-bridge",{napcatBoot:file,managed:false,...(previous.managed?
+        {port:8081,onebotUrl:"http://127.0.0.1:3000",napcatWebui:"http://127.0.0.1:6099/webui"}:{})});
       return {ok:true};
     }));
     ipcMain.handle("qq:status", wrap(async (event) => {
       const p = path.join(app.getPath("userData"), "qq-bridge-status.json");
       try {
         const j = JSON.parse(fs.readFileSync(p, "utf8"));
+        const current=conf.get("qq-bridge");
         const qr = event.senderFrame?.url==="app://local/qq.html" && j.connectStep==="login"
-          ? loginImage(conf.get("qq-bridge").napcatBoot, j) : null;
-        return { ok:true, status:j, file:p, qr };
+          ? loginImage(current.napcatBoot, j, Date.now(),current.managed?path.join(runtime.root,"napcat"):null) : null;
+        return { ok:true, status:j, file:p, qr, progress:runtime.progress() };
       }
       catch (e) { return { ok: false, error: String(e && e.message ? e.message : e), file: p }; }
     }));

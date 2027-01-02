@@ -469,6 +469,7 @@ export function createPluginHost(options = {}) {
     readState: "readState",
     sendEmotion: "sendEmotion",
     say: "say",
+    prepareQQ: "config",
     configGet: "config",
     configSet: "config",
     setParam: "setParam",
@@ -543,6 +544,10 @@ export function createPluginHost(options = {}) {
         if (!text) throw fail("EARGS", "say 需要非空文本");
         if (!hooks.say) throw fail("ENOHOOK", "宿主没有接上 say 实现");
         return await hooks.say({ text });
+      }
+      case "prepareQQ": {
+        if (rec.id!=="qq-bridge" || !hooks.prepareQQ) throw fail("EPERM","仅限内置 QQ 接入插件");
+        return hooks.prepareQQ(rec.dir);
       }
       case "configGet": {
         if (!hooks.configGet) throw fail("ENOHOOK", "宿主没有接上 config 实现");
@@ -695,7 +700,8 @@ export function createPluginHost(options = {}) {
       child = utilityProcess.fork(resolveWorkerFile(), [], {
         serviceName: "pet-plugin:" + rec.id,
         stdio: "pipe",
-        env: { ...process.env, PET_PLUGIN_ID: rec.id },
+        env: { ...process.env, PET_PLUGIN_ID: rec.id, PET_PLUGIN_DATA_DIR:userDataDir,
+          PET_QQ_MANAGED_DIR: rec.id==="qq-bridge" ? (options.qqRoot||"") : "" },
       });
     } catch (e) {
       rec.status = STATUS.FAILED;
@@ -1110,6 +1116,7 @@ function workerMain() {
         /** 让渲染层清掉预生成台词索引缓存（新 wav 才能被识别） */
         reload: async () => { need("voice", "voice.reload"); return callHost("voiceReload", []); },
       },
+      prepareQQ: () => callHost("prepareQQ", [], 420000),
       config: {
         get: async () => { need("config", "config.get"); return callHost("configGet", []); },
         set: async (patch) => { need("config", "config.set"); return callHost("configSet", [patch || {}]); },

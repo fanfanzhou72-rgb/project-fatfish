@@ -2,12 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 // 仅供 QQ 面板临时展示，不将二维码写入状态文件、日志或浏览器历史。
-export function loginImage(launcher, status, now=Date.now()) {
+export function loginImage(launcher, status, now=Date.now(), managedDir=null) {
   if (!status?.enabled || !status.listening || status.onebotOk || status.connectStep!=="login"
-    || !(Math.abs(now-status.ts)<90000) || !launcher || !path.isAbsolute(launcher)
-    || !/^NapCatWinBootMain\.exe$/i.test(path.basename(launcher))) return null;
+    || !(Math.abs(now-status.ts)<90000) || (!managedDir && (!launcher || !path.isAbsolute(launcher)
+    || !/^NapCatWinBootMain\.exe$/i.test(path.basename(launcher))))) return null;
   try {
-    const root=path.dirname(fs.realpathSync(launcher));
+    const root=managedDir || path.dirname(fs.realpathSync(launcher));
     const versions=path.join(root,"versions");
     const files=(fs.existsSync(versions)?fs.readdirSync(versions,{withFileTypes:true}):[])
       .filter(d=>d.isDirectory() && /^[\d.-]+$/.test(d.name))

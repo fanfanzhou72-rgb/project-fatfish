@@ -72,7 +72,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
   <div class="rowhead">
     <div>
       <h1>QQ 接入</h1>
-      <div class="sub">首次使用需要 NapCat 独立版。登录后只回复白名单中的好友和群。</div>
+      <div class="sub">首次接入自动安装 NapCat 并配置 OneBot。缺少本地包时从 GitHub 下载约 118 MB。</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="st" class="pill off">读取中…</span>
@@ -86,7 +86,8 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
         <div class="bt">账号与连接</div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn pri" id="join" data-act="connect">一键接入 QQ</button>
-          <button class="btn" data-act="launcher">选择启动器</button>
+          <button class="btn" data-act="launcher">使用已有启动器</button>
+          <button class="btn" id="useAuto" data-act="auto" hidden>改用自动配置</button>
         </div>
         <p id="progress" role="status" style="line-height:1.6;font-size:14px">正在检查连接…</p>
 
@@ -111,7 +112,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
           <button class="btn" data-act="menu" data-label="打开配置文件">打开配置文件</button>
           <button class="btn" data-act="menu" data-label="重读配置">重读配置</button>
         </div>
-        <div class="note" style="margin-top:10px">登录后请核对上方账号，再设置回复范围。</div>
+        <div class="note" style="margin-top:10px">首次扫码后，请核对账号并保存回复白名单。留空时不会自动回复。</div>
       </div>
     </div>
 
@@ -213,6 +214,8 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     $('v-qq').textContent = rs && !rs.onebotOk ? '等待登录或连接' : (rs && rs.selfQQ) ? (rs.selfQQ + (rs.selfNick ? ' / ' + rs.selfNick : '')) : (d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）'));
     $('v-webui').textContent = (S.cfg.napcatWebui || '—') + (rs ? (rs.napcatOk ? ' · 在线' : ' · 未连接') : '');
     var u = list(S.cfg.allowUsers), g = list(S.cfg.allowGroups);
+    $('useAuto').hidden=!!S.cfg.managed || !(S.cfg.napcatBoot || (S.cfg.onebotUrl && S.cfg.onebotUrl!=='http://127.0.0.1:3000'));
+    $('useAuto').style.display=$('useAuto').hidden?'none':'';
     var qr=$('loginQR');
     if(qs?.qr && rs && !rs.onebotOk) {
       if(qr.src!==qs.qr) qr.src=qs.qr;
@@ -222,13 +225,15 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     var phase=rs && rs.connectStep;
     var progress=rs && rs.connectError;
     if(ready) progress='已连接 QQ '+rs.selfQQ+'。'+(!u.length&&!g.length?'请填写私聊或群白名单并保存，当前不会自动回复。':'已启用白名单。');
+    else if(phase==='installing') progress=qs.progress||'正在准备 NapCat 和 OneBot…';
     else if(phase==='checking') progress='正在检查 QQ 登录状态…';
     else if(phase==='starting') progress='正在启动 NapCat，首次启动最多等待 45 秒…';
-    else if(phase==='login') progress=qs?.qr?'请用机器人账号的手机 QQ 扫码并确认登录。':'等待登录。没有二维码可点「打开登录页」。已登录仍未连接，请检查 OneBot HTTP 服务和上报地址。';
+    else if(phase==='login') progress=qs?.qr?'请用机器人账号的手机 QQ 扫码并确认登录。':S.cfg.managed?'正在等待有效二维码或登录确认，请保持网络连接。':'等待登录。没有二维码可点「打开登录页」。已登录仍未连接，请检查 OneBot HTTP 服务和上报地址。';
+    for (var item of document.querySelectorAll('[data-act=launcher],[data-act=auto],[data-act=save]'))item.disabled=!!rs?.bootPending || !!S.joining;
     if(!S.joining) {
       $('join').disabled=!!(rs&&rs.bootPending);
       $('join').textContent=ready?'重新检查连接':phase==='missing'?'选择启动器并接入':rs&&rs.bootPending?'正在连接…':'一键接入 QQ';
-      $('progress').textContent=progress || (rs&&rs.onebotOk?'QQ 已登录，点击接入即可开启接收。':'自动启动 NapCat 并打开登录页。首次使用请选择 NapCatWinBootMain.exe。');
+      $('progress').textContent=progress || (rs&&rs.onebotOk?'QQ 已登录，点击接入即可开启接收。':'点击一键接入，等待二维码出现后用手机 QQ 扫码。');
     }
     $('v-allow').textContent = '私聊 ' + (u.length ? u.join(', ') : '（空）') + ' · 群 ' + (g.length ? g.join(', ') : '（空）') + (S.cfg.groupRequireAt === false ? '' : ' · 群要 @');
     $('v-queue').textContent = rs
@@ -243,6 +248,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
 
   function fillForm(c) {
     c = c || {};
+    for(var key of ['port','onebot','webui']) $('f-'+key).readOnly=!!c.managed;
     $('f-enabled').checked = c.enabled !== false && !!c.enabled;
     $('f-port').value = c.port == null ? 8081 : c.port;
     $('f-onebot').value = c.onebotUrl || 'http://127.0.0.1:3000';
@@ -291,7 +297,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
           var r=(await P.qqStatus()).status;
           if(!r || r.ts<t || !r.connectStep)continue;
           step=r.connectStep;
-          if(!r.bootPending || step==='starting')break;
+          if(!r.bootPending || step==='starting'||step==='installing')break;
         }
         if(step!=='missing'||pick) break;
         pick=true;
@@ -303,6 +309,16 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     if (!b) return;
     var a = b.getAttribute('data-act');
     try {
+      if (a==='auto') {
+        if(S.dirty){toast('请先保存白名单和设置');return;}
+        if(S.joining || $('join').disabled)return;
+        var auto=await findMenu('改用自动配置');
+        if(!auto)throw Error('请先启用 QQ 接入插件');
+        var result=await C.menuClick(auto.id);
+        if(!result?.ok)throw Error(result?.error||'切换失败');
+        setTimeout(load,500);
+        return;
+      }
       if (a === 'connect'||a === 'launcher') {await join(a==='launcher');return;}
       if (a === 'refresh' || a === 'reload') { S.dirty = false; await load(); if (a === 'reload') toast('已重新读取配置'); return; }
       if (a === 'menu') { b.disabled = true; await menuAct(b.getAttribute('data-label')); b.disabled = false; return; }
