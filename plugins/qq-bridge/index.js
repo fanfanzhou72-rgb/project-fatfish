@@ -122,13 +122,25 @@ async function refreshLogin() {
   return false;
 }
 
-// 登录轮询：在线 30s 一次；掉线时 10s 一次（连上更快）
+// 插件重启、重读设置和重新登录时，按实际监听状态恢复面板的扫码步骤。
+function restoreLoginStep() {
+  if (bootPending || connectError || !cfg.enabled || !server?.listening) return;
+  connectStep = onebotOk ? "ready" : (napcatOk ? "login" : "");
+}
+
+// 登录轮询：在线 30 秒，等待扫码 3 秒，服务未启动 10 秒。
 function armLoginPoll() {
   if (!api) return;
   if (timer) { try { clearTimeout(timer); } catch (e) {} timer = null; }
   const d = onebotOk ? 30000 : (connectStep==="login" ? 3000 : 10000);
   timer = setTimeout(function () {
-    void refreshLogin().then(async function () { napcatOk = await napcatAlive(); if (!onebotOk) noteOffline(); writeStatus(); armLoginPoll(); });
+    void refreshLogin().then(async function () {
+      napcatOk = await napcatAlive();
+      restoreLoginStep();
+      if (!onebotOk && !napcatOk) noteOffline();
+      writeStatus();
+      armLoginPoll();
+    });
   }, d);
 }
 
@@ -483,7 +495,13 @@ function startServer() {
     });
   });
   server.on("error", function (e) { if (epoch !== generation) return; warn("监听 127.0.0.1:" + port + " 失败：" + String(e && e.message ? e.message : e)); server = null; writeStatus(); });
-  server.listen(port, "127.0.0.1", function () { log("OneBot 上报口已监听 127.0.0.1:" + port); writeStatus(); });
+  server.listen(port, "127.0.0.1", function () {
+    if (epoch !== generation) return;
+    log("OneBot 上报口已监听 127.0.0.1:" + port);
+    restoreLoginStep();
+    writeStatus();
+    armLoginPoll();
+  });
   if (!listOf(cfg.allowUsers).length && !listOf(cfg.allowGroups).length) warn("白名单是空的：私聊/群都不会回。去 plugin-config.json 的 qq-bridge 段填 allowUsers / allowGroups");
 }
 
@@ -681,6 +699,7 @@ async function handleMenu(id) {
 module.exports = {
   async start(a) {
     api = a;
+    connectStep = ""; connectError = "";
     try { cfg = Object.assign({}, DEFAULTS, await api.config.get()); } catch (e) { warn("读配置失败：" + (e && e.message)); }
     api.onEvent(["chat", "chat-error", "menu"], function (kind, payload) {
       if (kind === "chat" || kind === "chat-error") { waiter?.receive(kind, payload || {}); return; }
@@ -700,7 +719,7 @@ module.exports = {
     } catch (e) { warn("注册菜单失败：" + (e && e.message)); }
     await refreshLogin();
     napcatOk = await napcatAlive();
-    if (!onebotOk) noteOffline();
+    if (!onebotOk && !napcatOk) noteOffline();
     if (cfg.enabled) startServer();
     armLoginPoll();
     log("就绪（enabled=" + cfg.enabled + "，port=" + cfg.port + "，登录=" + (selfQQ || "?") + "）");

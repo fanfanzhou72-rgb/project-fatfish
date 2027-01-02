@@ -153,6 +153,12 @@ function ok(cond, msg) { console.log((cond ? "  PASS " : "  FAIL ") + msg); if (
   eventCb("menu",{id:"connect"});eventCb("menu",{id:"connect"});
   await waitUntil(()=>status().connectStep==="login"&&!status().bootPending);
   ok(starts===2 && opened===0 && cfg.enabled && status().listening,"一次启动并进入面板扫码，自动开启接收");
+  await plugin.stop();
+  await plugin.start(api);
+  ok(await waitUntil(()=>status().listening && status().connectStep==="login"),"扫码前重启插件，恢复扫码状态");
+  eventCb("menu",{id:"reload"});
+  await sleep(150);
+  ok(status().listening && status().connectStep==="login" && starts===2,"重读设置保留扫码状态，不重复启动");
   logged=true;
   eventCb("menu",{id:"connect"});
   await waitUntil(()=>status().connectStep==="ready"&&!status().bootPending);
