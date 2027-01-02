@@ -502,7 +502,7 @@ function vHome(){
     const n=Number.isFinite(m[k]) ? Math.round(Math.min(100,Math.max(0,m[k]))) : null;
     return '<div class="ff-bar-row"><span class="bl">'+label+'</span><div class="bt2"><i style="width:'+(n||0)+'%"></i></div><span class="bv">'+(n??'—')+'</span></div>';
   }).join('');
-  const shortcut=(id,label,val,att)=>'<button class="route" title="'+esc(val)+'" '+(att||'data-tab="'+id+'"')+'><i>'+icon(id)+'</i><span>'+label+'<small>'+esc(val)+'</small></span>'+icon('arrow')+'</button>';
+  const shortcut=(id,label,val,att)=>'<button class="route" title="'+esc(val)+'" '+(att||'data-tab="'+id+'"')+'><i><img src="./marine-ui.png" alt="" draggable="false"></i><span>'+label+'<small>'+esc(val)+'</small></span>'+icon('arrow')+'</button>';
   return '<section class="welcome"><div class="day">陪伴第 <b>'+nn(s.days)+'</b> 天 <em>✦</em> '+esc(s.face?.emotion||'平常')+'</div>'+
     '<h1>'+esc(S.active?.active?.label||'大肥鱼')+'</h1>'+
     '<button class="personaLink" data-persona>'+icon('heart')+'<span data-persona-name>当前人格</span><span class="edit">调整人格 ›</span></button>'+

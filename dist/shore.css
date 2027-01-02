@@ -1,6 +1,6 @@
 /* 晴海大厅 */
 .console{display:flex;flex-direction:column;background:#0e2035}
-.console.at-home{background:#b4e8ff url('./shore.svg') center/100% 100% no-repeat}
+.console.at-home{background:#b4e8ff url('./summer-bay.png') center/cover no-repeat}
 .ff-head{overflow:visible;flex-direction:row;align-items:center;padding:0 4%;height:75px;background:#0e2035;border:none}
 .at-home .ff-head{background:none;backdrop-filter:none;color:#14385f}
 .brand{margin:0;font-size:18px;line-height:1.26;letter-spacing:.09em}
@@ -71,7 +71,7 @@ body:not(.at-home) .stageBox{display:none}
 .scene #ui header button,.scene #ui header [data-persona],.scene #ui .ghost,.scene #ui header button:hover{background:#dcebff;border-color:transparent;color:#165bb7}
 .scene #inp{color:#173657}.scene #inp::placeholder{color:#526b86}
 .scene .row.user,.scene .msg.user .row{background:#226ee6}
-.scene{background:#b4e8ff url("./shore.svg") center/100% 100% no-repeat}
+.scene{background:#b4e8ff url("./summer-bay.png") center/cover no-repeat}
 .scene:before,.scene:after{display:none}
 
 .console,.qq{color-scheme:light;--tx:#193d65;--dim:#496584;--dim2:#526e91;--line:#d7e5f6;--line2:#c0d5ed;--mint:#215ec9;--ig:linear-gradient(110deg,#3799ff,#2460ed);--ig-soft:#e3efff;--ok:#087965;--warn:#9a5810;--err:#ad2744;background:linear-gradient(150deg,#d9efff,#eff7ff 50%,#e3f6ff);color:var(--tx)}
@@ -92,3 +92,57 @@ body:not(.at-home) .stageBox{display:none}
 .scene #ui .row.ai{background:#ffffffed;color:#193968;box-shadow:0 5px 16px #1d508625}
 .scene .character input::placeholder,.scene .character textarea::placeholder{color:#617996}
 .character button:focus-visible,.character textarea:focus-visible,.character input:focus-visible{outline-color:#3474ee}
+
+/* 海风露台：整张透明图集，首行主按钮，第二行依次为模型、语音、QQ 和日记。 */
+.at-home .ff-head{background:linear-gradient(#fffdf3ed,#fffdf387 65%,transparent);height:82px;padding-bottom:9px}
+.at-home .brand{color:#102f5c;text-shadow:0 1px 3px white,0 0 10px white}
+.at-home .brand svg{background:#143e76;box-shadow:0 0 0 2px #ffecae,inset 0 0 0 2px #b99557}
+.at-home .brand small{color:#163665}
+.at-home .ff-clock b{text-shadow:0 1px 4px white}
+.topLinks,.more,.extra summary{background:#fffcf2f5;box-shadow:0 3px 12px #113d6c24,inset 0 0 0 1px #c3a370;border:2px solid #fffdf4}
+.topLinks .chosen,.topLinks .chosen:hover{background:linear-gradient(#2866a6,#123c76);box-shadow:inset 0 0 0 1px #eaca8b}
+.stageBox:before,.stageBox:after{display:none}
+.at-home .stageBox{inset:0 35% 0 0}
+.at-home .ff-main{padding-right:5vw;padding-left:55vw}
+.at-home #ffView{padding-top:max(9px,calc((100vh - 685px)/2))}
+.welcome{padding:26px 31px 16px;border-radius:26px 7px;background:linear-gradient(148deg,#fffdf6fc,#fffdf5e8 52%,#edf6ffee);box-shadow:0 12px 34px #213c6238,inset 0 0 0 4px #fffcf5,inset 0 0 0 5px #d9b77f;border:1px solid #d4aa72;color:#142e58}
+.welcome:after{content:'✧';color:#b89047;text-shadow:13px -10px 0 #edd197;font-size:32px;right:42px;top:33px}
+.welcome h1{font-family:"STZhongsong","SimSun",serif;letter-spacing:.08em;margin:5px 0 8px}
+.day{color:#395174}.day em{color:#ae8037}
+.personaLink{background:linear-gradient(90deg,#e6eef7,#eef5fa);color:#234577;border-radius:4px;border-block:1px solid #c9d7e4;padding:9px 12px}
+.personaLink .edit{color:#12376a;font-size:13px}
+.vitals{margin:12px 0 8px}
+.vitals .bt2{background:#dbe4ec!important;height:5px!important}
+.vitals .bt2 i{background:linear-gradient(90deg,#285892,#69c0ea)}
+.vitals .ff-bar-row:nth-child(2) i{background:linear-gradient(90deg,#257f90,#61ccbd)}
+.vitals .ff-bar-row:nth-child(3) i{background:linear-gradient(90deg,#ce6a85,#f6a395)}
+.vitals .ff-bar-row:nth-child(4) i{background:linear-gradient(90deg,#c28b37,#f4c877)}
+.vitals .ff-bar-row:nth-child(5) i{background:linear-gradient(90deg,#7668b3,#b1a2e7)}
+.welcome .actions{margin:0 -12px}
+.welcome .actions button,.welcome .actions button:hover{
+  height:auto;aspect-ratio:6.15;min-height:52px;padding:0 0 2px;border:0;box-shadow:none;
+  background:transparent url("./marine-ui.png") 50% 12.2%/100% 350% no-repeat;
+  color:#fff7dc;letter-spacing:.18em;font:bold clamp(17px,1.75vw,23px)/1 "STZhongsong","SimSun",serif;
+  text-shadow:0 2px 3px #061d50;transition:filter .18s,scale .16s
+}
+.welcome .actions button svg,.at-home .route i svg{display:none}
+.at-home .routes{margin-top:17px;gap:8px}
+.at-home .route,.at-home .route:hover{padding:3px 0 7px;gap:0;background:linear-gradient(#ffffffed,#fffbf1f7);border-radius:18px 5px;box-shadow:inset 0 0 0 1px #ccac71,0 5px 14px #193b6d33;color:#142f59;text-align:center;font-weight:700;transition:filter .18s,scale .16s}
+.at-home .route i{display:block;overflow:hidden;width:clamp(56px,6.35vw,84px);aspect-ratio:1;position:relative}
+.at-home .route img{position:absolute;left:0;top:-100%;width:400%;height:200%;max-width:none;pointer-events:none;image-rendering:auto}
+.at-home .route:nth-child(2) img{left:-100%}
+.at-home .route:nth-child(3) img{left:-200%}
+.at-home .route:nth-child(4) img{left:-300%}
+.welcome .actions button:hover,.at-home .route:hover{filter:brightness(1.1) drop-shadow(0 3px 6px #1e488450);scale:1.03}
+.welcome .actions button:active,.at-home .route:active{scale:.96}
+.extra summary{padding:5px 22px;margin-top:14px;font-size:12px}
+.scene #ui header,.scene footer{background:#fffdf4ee;border:1px solid #e9cc90;box-shadow:0 4px 20px #1841682e,inset 0 0 0 2px #fffdf5}
+.scene #ui header button,.scene #ui header [data-persona]{color:#183d69;background:#e3edf5}
+.scene #send,.character button.bright{color:#fff4da;background:linear-gradient(#275e9a,#0f3468);box-shadow:inset 0 0 0 1px #e6c286}
+@media(max-height:680px){
+ .at-home .ff-head{height:66px;padding-bottom:0}
+ .welcome{padding:16px 24px 10px}.welcome h1{margin:2px 0 5px}
+ .vitals{margin:9px 0 5px}.vitals .ff-bar-row{height:22px}
+ .at-home .routes{margin-top:11px}.at-home .route i{width:54px}
+ .extra summary{margin-top:9px}
+}
