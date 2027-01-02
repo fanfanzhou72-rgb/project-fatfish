@@ -230,6 +230,8 @@ input[type=checkbox]{accent-color:#9b82ff;width:16px;height:16px;cursor:pointer}
 </style>
 <link rel="stylesheet" href="./tide.css">
 <script defer src="./persona-ui.js"></script>
+<link rel="stylesheet" href="./shore.css">
+<script src="./lib/anime.umd.min.js"></script>
 </head>
 <body class="console">
 <div class="ff-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -237,15 +239,21 @@ input[type=checkbox]{accent-color:#9b82ff;width:16px;height:16px;cursor:pointer}
 
 <header class="ff-head">
 <div class="brand"><svg viewBox="0 0 40 40" width="38" height="38"><path fill="#70e2d5" d="M3 21Q3 10 15 10Q23 10 28 20Q31 23 33 15Q29 11 35 6L36 12L40 10Q40 16 36 17Q31 33 16 32Q3 31 3 21"/><circle cx="11" cy="20" r="2" fill="#112b3e"/><path d="M14 26Q22 28 24 21" stroke="#112b3e" fill="none" stroke-width="2"/></svg><div>肥鱼计划<small>Project Fatfish</small></div></div>
-  <nav class="ff-dock" id="ffDock" aria-label="功能导航"></nav><div class="ff-clock"><b id="ffClockT"></b><span id="ffClockD"></span></div>
+  <nav class="topLinks"><button data-tab="home">主页</button><button data-tab="chat">对话</button><button data-tab="diary">日记</button><button data-tab="sea">记忆海</button></nav><button class="more" popovertarget="ffDock">全部功能 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 1h5v5H1zM10 1h5v5h-5zM1 10h5v5H1zM10 10h5v5h-5z"/></svg></button><nav id="ffDock" popover="auto" class="ff-dock" aria-label="功能导航"></nav><div class="ff-clock"><b id="ffClockT"></b><span id="ffClockD"></span></div>
 </header>
 
+<div class="stageBox"><img class="standin" alt="" src="./avatar-ai.png"><canvas id="lobbyStage"></canvas></div>
 <main class="ff-main" id="ffMain">
   <div class="ff-wrap"><div id="ffView" class="ff-view"></div></div>
 </main>
 
 <div class="ff-toast" id="ffToast" role="status"></div>
 
+<script src="./live2dcubismcore.min.js"></script>
+<script src="./lib/pixi.min.js"></script>
+<script>window.process = window.process || {env:{NODE_ENV:"production"}};</script>
+<script src="./lib/cubism4.min.js"></script>
+<script src="./shore.js"></script>
 <script>
 (function () {
 'use strict';
@@ -494,18 +502,20 @@ function vHome(){
     const n=Number.isFinite(m[k]) ? Math.round(Math.min(100,Math.max(0,m[k]))) : null;
     return '<div class="ff-bar-row"><span class="bl">'+label+'</span><div class="bt2"><i style="width:'+(n||0)+'%"></i></div><span class="bv">'+(n??'—')+'</span></div>';
   }).join('');
-  const shortcut=(id,label,val,att)=>'<button class="route" '+(att||'data-tab="'+id+'"')+'><i>'+icon(id)+'</i><span>'+label+'<small>'+esc(val)+'</small></span>'+icon('arrow')+'</button>';
-  return '<div class="topline"><h1>我的桌宠</h1><span>'+(S.stats?'一起度过了 '+nn(s.days)+' 天':'正在读取桌宠状态')+'</span></div>'+
-    '<section class="ocean"><div class="identity"><img src="./avatar-ai.png" alt=""><span>当前人格<b data-persona-name>读取中…</b></span></div>'+
-    '<div class="actions"><button class="bright" data-act="openChat">'+icon('chat')+'开始聊天</button><button data-persona>'+icon('heart')+'调整人格</button></div></section>'+
+  const shortcut=(id,label,val,att)=>'<button class="route" title="'+esc(val)+'" '+(att||'data-tab="'+id+'"')+'><i>'+icon(id)+'</i><span>'+label+'<small>'+esc(val)+'</small></span>'+icon('arrow')+'</button>';
+  return '<section class="welcome"><div class="day">陪伴第 <b>'+nn(s.days)+'</b> 天 <em>✦</em> '+esc(s.face?.emotion||'平常')+'</div>'+
+    '<h1>'+esc(S.active?.active?.label||'大肥鱼')+'</h1>'+
+    '<button class="personaLink" data-persona>'+icon('heart')+'<span data-persona-name>当前人格</span><span class="edit">调整人格 ›</span></button>'+
+    '<div class="vitals">'+meter+'</div>'+
+    '<div class="actions"><button class="bright" data-act="openChat">'+icon('chat')+'开始聊天'+icon('arrow')+'</button></div></section>'+
     (s.ttsError?bannerHTML('语音服务异常，请到「声音设置」检查。','warn'):'')+
-    '<div class="ff-cols overview">'+panel('当前状态',meter,esc(s.face?.emotion||'平常'))+
-    panel('常用功能','<div class="routes">'+
+    '<div class="overview">'+
+    '<div class="routes">'+
       shortcut('model','更换模型',S.active?.active?.label||'模型库')+
       shortcut('voice','声音设置',t.enabled?'已开启 · '+nn(t.speed)+' 倍速':'语音关闭')+
       shortcut('qq','QQ 接入',q && Date.now()-q.ts<90000 ? (q.onebotOk&&q.listening?'已连接':'未连接'):'查看连接','data-act="qqOpen"')+
-      shortcut('diary','桌宠日记',(s.diary||[]).length+' 篇日记')+'</div>')+'</div>'+
-    '<details class="extra"><summary>查看运行详情</summary>'+vDetails()+'</details>';
+      shortcut('diary','桌宠日记',(s.diary||[]).length+' 篇日记')+'</div></div>'+
+    '<details class="extra"><summary>运行详情</summary>'+vDetails()+'</details>';
 }
 
 function vDetails(){
@@ -809,6 +819,7 @@ function render(){
   [].forEach.call($dock.children, function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === t); });
   if(t==='home'&&expanded) $view.querySelector('.extra').open=true;
   $main.scrollTop = t==='home' ? oldScroll : 0;
+  window.shorePage?.(t,S.active?.active);
   window.refreshPersonaLabels?.();
   if (t === 'voice') runProbe();
 }
