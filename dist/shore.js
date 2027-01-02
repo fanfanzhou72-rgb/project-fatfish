@@ -4,7 +4,13 @@
   const body = document.body;
   const canvas = document.querySelector('#lobbyStage');
   let app, pet, loading, attempted, activeURL;
-  let tx=0, ty=0;
+  let tx=0, ty=0, idleTimer;
+  function followScreen(){
+    if(!app || reduced.matches) return;
+    if(app.ticker.maxFPS) app.ticker.maxFPS=0;
+    clearTimeout(idleTimer);
+    idleTimer=setTimeout(()=>{app.ticker.maxFPS=30;},1200);
+  }
   function animate(target,options) {
     if (!window.anime || reduced.matches || document.hidden) return;
     anime.animate(target,{ease:'out(4)',duration:520,...options});
@@ -13,7 +19,8 @@
     if (!pet) return;
     const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
     if (!w || !h) return;
-    app.renderer.resize(w,h);
+    // 画布上下留出视差余量，整幅角色可由合成器按屏幕刷新率平移。
+    app.renderer.resize(w,h+40);
     pet.scale.set(1);
     const mw=pet.width||1, mh=pet.height||1;
     const scale=Math.min(h*1.53/mh,w*1.6/mw);
@@ -59,8 +66,9 @@
       let x=0, y=0;
       if (core?.setParameterValueById) internal.on('beforeModelUpdate',()=>{
         if (reduced.matches) return;
-        x+=(tx-x)*.14;
-        y+=(ty-y)*.14;
+        const ease=1-Math.exp(-Math.min(app.ticker.deltaMS,64)/132);
+        x+=(tx-x)*ease;
+        y+=(ty-y)*ease;
         core.setParameterValueById('ParamAngleX',x*22);
         core.setParameterValueById('ParamAngleY',-y*18);
         core.setParameterValueById('ParamEyeBallX',-x*.74);
@@ -83,13 +91,14 @@
     document.addEventListener('visibilitychange',visibility);
     document.addEventListener('pointermove',e=>{
       if (!pet || !body.classList.contains('at-home') || reduced.matches) return;
+      followScreen();
       const box=canvas.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const clamp=v=>Math.max(-1,Math.min(1,v));
       tx=clamp((e.clientX-box.left-app.stage.x)/box.width*2-1);
       ty=clamp(((e.clientY-box.top-app.stage.y)/box.height-.29)*2);
     });
-    document.addEventListener('pointerleave',()=>{tx=ty=0;});
+    document.addEventListener('pointerleave',()=>{tx=ty=0;followScreen();});
     const dock=document.querySelector('#ffDock');
     dock.addEventListener('toggle',()=>{if(dock.matches(':popover-open')) animate(dock,{translateY:[-8,0],opacity:[0,1],duration:240});});
     document.addEventListener('click',e=>{
@@ -140,7 +149,7 @@
   const world = document.createElement('div');
   world.className='bay-world';
   camera.append(world);
-  const lens=1600;
+  const planes=[];
   function sizeWorld(){
     // 最前面的景片横向最多移动 40 个原画像素，纵向最多 24 像素。
     const scale=Math.max(innerWidth/1450,innerHeight/970);
@@ -170,12 +179,10 @@
       }
       ctx.putImageData(pixels,0,0);
     }
-    const scale=200/(200+travel);
-    const z=lens*(1-scale);
-    Object.assign(node.style,{
-      left:l+'px',top:t+'px',transformOrigin:(768-l)+'px '+(512-t)+'px',
-      transform:'translateZ('+z+'px) scale('+scale+')'
-    });
+    // 平行景片的透视投影可直接换算成位移，按绘制顺序合成，避免深度排序错层。
+    node.style.left=l+'px';
+    node.style.top=t+'px';
+    planes.push({node,travel});
     world.append(node);
   }
   async function buildScene(){
@@ -196,8 +203,15 @@
     plane('water',7,sea,[0,610,1536,414],null,(u,v)=>(v-611)/16);
     plane('sails',9,original,[213,609,814,162],null,(u,v)=>
       Math.min((v-610)/10,(771-v)/40,(u-213)/57,(969-u)/16));
-    plane('town',12,bay,[923,368,613,540],
-      'M923 737L948 714L1040 697L1180 686L1180 672L966 651L997 630L1009 605L1062 581L1130 585L1195 568L1206 517L1252 497L1256 444L1270 444L1274 490L1322 493L1361 485L1452 438L1464 401L1475 433L1536 368V908L1244 860L1242 806L1155 800L1155 779L1284 771L1305 749L1235 736L1186 752Z');
+    // 让整片近岸海水从小镇一直铺到画面底部，接缝落在空旷水域。
+    // 右侧不再沿礁石裁多边形，给帆船和灯塔各留出完整的轮廓。
+    const blend=n=>{const t=Math.min(1,Math.max(0,n));return t*t*(3-2*t);};
+    plane('town',12,bay,[788,272,748,752],null,(u,v)=>{
+      const deep=blend((v-650)/84);
+      const coast=blend((u-941+deep*121)/(57+deep*67));
+      const sky=blend((v-282)/96)*blend((v-480+blend((u-1080)/155)*198)/99);
+      return coast*sky;
+    });
 
     // 石柱与栏杆之间留有透明洞，海水能从每个立柱间隙连续通过。
     plane('terrace',23,stone,[0,0,1536,1024],
@@ -225,7 +239,9 @@
       });
     plane('right-vines',36,original,[1290,770,246,126],
       'M1290 846L1330 810L1427 817L1473 770L1536 790V896Z',
-      (u,v,r,g,b)=>Math.min((g-b+2)/14,(g-r+42)/25));
+      (u,v,r,g,b)=>Math.min((g-b-10)/18,(g-r+31)/26, (v-770)/27,(896-v)/20,
+        (846+(u-1290)*.20-v)/15));
+    paint();
     viewport.classList.add('ready');
   }
   let loaded=false, failed=false;
@@ -251,19 +267,23 @@
   const bg = document.getElementById('bg');
   let x=0,y=0,dx=0,dy=0,raf=0,time=0,active=false;
   const clamp = n=>Math.max(-1,Math.min(1,n));
-  // 移动 PIXI 舞台，保证实际绘制位置、像素检测和触摸区域同步。
+  // 大厅平移合成层，聊天移动 PIXI 舞台以同步像素检测和触摸区域。
   const hud=document.querySelector(lobby?'#ffView':'#ui footer');
   const header=document.querySelector(lobby?'.ff-head':'#ui header');
   const controls='button, input, textarea, select, summary, a, [role="button"]';
   let ux=0,uy=0,holding=false,pressed=false;
   function paint() {
-    const stage=(lobby?app:window.__chatApp)?.stage;
+    const stage=window.__chatApp?.stage;
     const scale=Math.min(1.32,Math.max(innerWidth/1450,innerHeight/970));
-    if(stage) stage.position.set(-x*34*scale,-y*17*scale);
+    const px=-x*34*scale, py=-y*17*scale;
+    if(lobby) canvas.style.translate=x||y ? px+'px '+py+'px' : '';
+    else if(stage) stage.position.set(px,py);
     const resting=!ux && !uy;
     if(hud) hud.style.translate=resting?'':(-ux*10*scale)+'px '+(-uy*6*scale)+'px';
     if(header) header.style.translate=resting?'':(-ux*6*scale)+'px '+(-uy*3*scale)+'px';
-    camera.style.perspectiveOrigin=(768+x*200)+'px '+(512+y*120)+'px';
+    for(const {node,travel} of planes){
+      node.style.transform='translate3d('+(-x*travel)+'px,'+(-y*travel*.6)+'px,0)';
+    }
   }
   function frame(now) {
     const step = 1-Math.exp(-Math.min(50,now-time)/92);

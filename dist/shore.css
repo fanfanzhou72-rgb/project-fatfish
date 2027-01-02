@@ -151,9 +151,10 @@ body:not(.at-home) .stageBox{display:none}
 /* 景片按 1536 × 1024 的原画尺寸对齐，由相机统一适配窗口。 */
 .bay-viewport,.bay-toggle,.scene #ui header .bay-toggle{display:none}
 .bay-on .bay-viewport.ready{display:block;position:fixed;inset:0;pointer-events:none;overflow:hidden}
-.bay-camera{position:absolute;left:50%;top:50%;width:1536px;height:1024px;perspective:1600px}
-.bay-world{position:absolute;inset:0;transform-style:preserve-3d}
-.bay-world canvas{position:absolute;backface-visibility:hidden}
+.bay-camera{position:absolute;left:50%;top:50%;width:1536px;height:1024px}
+.bay-world{position:absolute;inset:0;isolation:isolate}
+.bay-world canvas{position:absolute;will-change:transform}
+.at-home #lobbyStage{will-change:translate}
 .at-home .bay-toggle,.scene #ui header .bay-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #c9ac76;border-radius:24px;padding:7px 11px;background:#fffcf2;color:#193e6b;font:600 13px/1.5 "Segoe UI",sans-serif;cursor:pointer}
 .at-home .bay-toggle{order:2;margin-left:auto}
 .at-home .ff-clock{margin-left:14px}
