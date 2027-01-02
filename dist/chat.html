@@ -713,7 +713,7 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
   document.addEventListener("mousemove", function (e) {
     try {
       var md = window.__chatModel; if (!md) return;
-      var mx = md.x + md.width / 2, my = md.y + md.height * 0.32;
+      var mx = md.parent.x + md.x + md.width / 2, my = md.parent.y + md.y + md.height * 0.32;
       var dx = (e.clientX - mx) / Math.max(1, window.innerWidth) * 2.2;
       var dy = (e.clientY - my) / Math.max(1, window.innerHeight) * 2.2;
       window.__gazeX = Math.max(-1, Math.min(1, dx));
@@ -769,8 +769,8 @@ function scrollDown() { list.scrollTop = list.scrollHeight; }
               var x = gx, v = gy;
               // ==== 桌面版「蹭手」核心（bundle G()）：鼠标放到她头上（模型上半部，y<45%）→ strength 涨 → 眯眼笑 + 头/身体朝鼠标蹭过来 ====
               var st = window.__rubS || (window.__rubS = { strength: 0, aimX: 0, aimY: 0, aimTX: 0, aimTY: 0, activeUntil: 0, wasActive: false });
-              var rx = window.__mx != null ? (window.__mx - md.x) / md.width : -9;
-              var ry = window.__my != null ? (window.__my - md.y) / md.height : -9;
+              var rx = window.__mx != null ? (window.__mx - md.parent.x - md.x) / md.width : -9;
+              var ry = window.__my != null ? (window.__my - md.parent.y - md.y) / md.height : -9;
               // 桌面版原版判定：鼠标一动（lastMoveAt 400ms 内）或 activeUntil 没过 → k → strength 涨
               var k = (now < (st.activeUntil || 0)) || (st.lastMoveAt > 0 && now - st.lastMoveAt < 400);
               st.strength = k ? st.strength + (1 - st.strength) * 0.5 : st.strength * (1 - 0.055);

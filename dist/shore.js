@@ -86,8 +86,8 @@
       const box=canvas.getBoundingClientRect();
       if (!box.width || !box.height) return;
       const clamp=v=>Math.max(-1,Math.min(1,v));
-      tx=clamp((e.clientX-box.left)/box.width*2-1);
-      ty=clamp(((e.clientY-box.top)/box.height-.29)*2);
+      tx=clamp((e.clientX-box.left-app.stage.x)/box.width*2-1);
+      ty=clamp(((e.clientY-box.top-app.stage.y)/box.height-.29)*2);
     });
     document.addEventListener('pointerleave',()=>{tx=ty=0;});
     const dock=document.querySelector('#ffDock');
@@ -120,17 +120,12 @@
   });
   document.addEventListener('pointerover',e=>{
     const b=e.target.closest('.route,.actions button,.topLinks button');
-    if (b && !b.contains(e.relatedTarget)) animate(b,{translateY:[0,-4,0],duration:390});
+    if (!body.classList.contains('bay-on') && b && !b.contains(e.relatedTarget)) animate(b,{translateY:[0,-4,0],duration:390});
   });
-})();
 
-// 海湾分层视差。
-// 只在指针移动与回正时请求帧，不接管角色、聊天或按钮的命中区域。
-(() => {
-  const body = document.body;
+  // 海湾、Live2D 舞台和操作层共用同一条相机轨迹。
   const lobby = body.classList.contains('console');
   if (!lobby && !body.classList.contains('scene')) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const key = 'fatfish.bayTilt';
   let enabled = true;
   try { enabled = localStorage.getItem(key) !== 'off'; } catch {}
@@ -239,6 +234,7 @@
     loaded=true;
     buildScene().catch(e=>{
       failed=true;
+      active=false; holding=pressed=false; aim(0,0);
       world.replaceChildren();
       button.disabled=true;
       button.title='分层素材加载失败，已使用原画';
@@ -255,7 +251,18 @@
   const bg = document.getElementById('bg');
   let x=0,y=0,dx=0,dy=0,raf=0,time=0,active=false;
   const clamp = n=>Math.max(-1,Math.min(1,n));
+  // 移动 PIXI 舞台，保证实际绘制位置、像素检测和触摸区域同步。
+  const hud=document.querySelector(lobby?'#ffView':'#ui footer');
+  const header=document.querySelector(lobby?'.ff-head':'#ui header');
+  const controls='button, input, textarea, select, summary, a, [role="button"]';
+  let ux=0,uy=0,holding=false,pressed=false;
   function paint() {
+    const stage=(lobby?app:window.__chatApp)?.stage;
+    const scale=Math.min(1.32,Math.max(innerWidth/1450,innerHeight/970));
+    if(stage) stage.position.set(-x*34*scale,-y*17*scale);
+    const resting=!ux && !uy;
+    if(hud) hud.style.translate=resting?'':(-ux*10*scale)+'px '+(-uy*6*scale)+'px';
+    if(header) header.style.translate=resting?'':(-ux*6*scale)+'px '+(-uy*3*scale)+'px';
     camera.style.perspectiveOrigin=(768+x*200)+'px '+(512+y*120)+'px';
   }
   function frame(now) {
@@ -263,14 +270,21 @@
     time=now;
     x+=(dx-x)*step;
     y+=(dy-y)*step;
-    if(Math.abs(dx-x)+Math.abs(dy-y)<.001){
+    // 悬停或按住控件时锁定操作层，离开后平滑跟上，避免突然跳位。
+    const locked=active && (holding || pressed);
+    if(!locked){
+      ux+=(dx-ux)*step;
+      uy+=(dy-uy)*step;
+    }
+    if(Math.abs(dx-x)+Math.abs(dy-y)<.001 && (locked || Math.abs(dx-ux)+Math.abs(dy-uy)<.001)){
+      if(!locked){ ux=dx; uy=dy; }
       x=dx; y=dy; raf=0;
     } else raf=requestAnimationFrame(frame);
     paint();
   }
   function aim(a,b) {
     dx=a;dy=b;
-    if(!raf && (x!==dx || y!==dy)){
+    if(!raf && (x!==dx || y!==dy || ux!==dx || uy!==dy)){
       time=performance.now();
       raf=requestAnimationFrame(frame);
     }
@@ -285,9 +299,10 @@
     if(on) prepare();
     body.classList.toggle('bay-on',on);
     active=on && !document.hidden && !document.querySelector('dialog[open],#setMask.on,#ffDock:popover-open');
+    if (!active) holding=pressed=false;
     if (!on || document.hidden){
       cancelAnimationFrame(raf);
-      raf=time=x=y=dx=dy=0;
+      raf=time=x=y=dx=dy=ux=uy=0;
       paint();
     } else if(!active) aim(0,0);
   }
@@ -298,9 +313,15 @@
   };
   addEventListener('storage',e=>{if(e.key===key){enabled=e.newValue!=='off';sync();}});
   document.addEventListener('pointermove',e=>{
-    if(active && e.pointerType!=='touch') aim(clamp(2*e.clientX/innerWidth-1),clamp(2*e.clientY/innerHeight-1));
+    if(!active || e.pointerType==='touch') return;
+    holding=!!e.target.closest?.(controls);
+    aim(clamp(2*e.clientX/innerWidth-1),clamp(2*e.clientY/innerHeight-1));
   },{passive:true});
-  const reset=()=>aim(0,0);
+  document.addEventListener('pointerdown',()=>{if(active) pressed=true;},true);
+  const release=()=>{pressed=false;if(active && !holding) aim(dx,dy);};
+  addEventListener('pointerup',release,true);
+  addEventListener('pointercancel',release,true);
+  const reset=()=>{ holding=pressed=false; aim(0,0); };
   document.addEventListener('pointerleave',reset);
   addEventListener('blur',reset);
   addEventListener('resize',reset);
