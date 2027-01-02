@@ -124,7 +124,7 @@
   });
 })();
 
-// 静态海景作为立体卡片的背板。前景、边框和反光分别位于不同深度。
+// 海湾分层视差。
 // 只在指针移动与回正时请求帧，不接管角色、聊天或按钮的命中区域。
 (() => {
   const body = document.body;
@@ -137,13 +137,118 @@
   const viewport = document.createElement('div');
   viewport.className = 'bay-viewport';
   viewport.setAttribute('aria-hidden','true');
-  viewport.innerHTML = '<div class="bay-card"><div class="bay-art"></div><div class="bay-rim"></div><div class="bay-shine"></div><div class="bay-dust"></div></div>';
+  // 以原画坐标注册景片。相机在固定焦距下平移，所有景片朝向保持不变。
+  const camera = document.createElement('div');
+  camera.className = 'bay-camera';
+  viewport.append(camera);
   body.prepend(viewport);
-  const card = viewport.firstElementChild;
-  const glow = card.querySelector('.bay-shine');
+  const world = document.createElement('div');
+  world.className='bay-world';
+  camera.append(world);
+  const lens=1600;
+  function sizeWorld(){
+    // 最前面的景片横向最多移动 40 个原画像素，纵向最多 24 像素。
+    const scale=Math.max(innerWidth/1450,innerHeight/970);
+    camera.style.transform='translate(-50%,-50%) scale('+scale+')';
+  }
+  addEventListener('resize',sizeWorld);
+  sizeWorld();
+
+  // Canvas 只负责加载时绘制纹理。按区域裁去透明部分，运动期间只移动相机。
+  function plane(name,travel,image,rect,path,coverage) {
+    const [l,t,w,h]=rect;
+    const node=document.createElement('canvas');
+    node.dataset.layer=name;
+    node.width=w; node.height=h;
+    const ctx=node.getContext('2d',{willReadFrequently:!!coverage});
+    ctx.translate(-l,-t);
+    if(path) ctx.clip(new Path2D(path));
+    ctx.drawImage(image,0,0,1536,1024);
+    if(coverage){
+      const pixels=ctx.getImageData(0,0,w,h);
+      const p=pixels.data;
+      for(let i=0;i<p.length;i+=4){
+        if(!p[i+3]) continue;
+        const j=i/4;
+        const a=coverage(l+j%w,t+Math.floor(j/w),p[i],p[i+1],p[i+2]);
+        p[i+3]*=Math.max(0,Math.min(1,a));
+      }
+      ctx.putImageData(pixels,0,0);
+    }
+    const scale=200/(200+travel);
+    const z=lens*(1-scale);
+    Object.assign(node.style,{
+      left:l+'px',top:t+'px',transformOrigin:(768-l)+'px '+(512-t)+'px',
+      transform:'translateZ('+z+'px) scale('+scale+')'
+    });
+    world.append(node);
+  }
+  async function buildScene(){
+    const [original,bay,sea,stone]=await Promise.all(
+      ['summer-bay','bay-clear','bay-ocean','bay-stone'].map(async name=>{
+        const img=new Image();
+        img.src='./'+name+'.png';
+        await img.decode();
+        return img;
+      })
+    );
+    // 遮挡处使用补绘的海天、海湾和无花木的石廊。保留原图的云、帆船、风铃和花叶。
+    plane('sky',0,sea,[0,0,1536,1024]);
+    plane('clouds',1,original,[280,0,1256,534],null,(u,v)=>
+      Math.min((u-410)/100,(534-v)/38, Math.max((u-755)/64,(v-155)/40), Math.max((1120-u)/80,(381-v)/32)));
+    plane('mountains',3,bay,[0,506,1190,128],null,(u,v)=>
+      Math.min((v-506)/28,(634-v)/16,(1150-u)/105, Math.max((1005-u)/100,(586-v)/38)));
+    plane('water',7,sea,[0,610,1536,414],null,(u,v)=>(v-611)/16);
+    plane('sails',9,original,[213,609,814,162],null,(u,v)=>
+      Math.min((v-610)/10,(771-v)/40,(u-213)/57,(969-u)/16));
+    plane('town',12,bay,[923,368,613,540],
+      'M923 737L948 714L1040 697L1180 686L1180 672L966 651L997 630L1009 605L1062 581L1130 585L1195 568L1206 517L1252 497L1256 444L1270 444L1274 490L1322 493L1361 485L1452 438L1464 401L1475 433L1536 368V908L1244 860L1242 806L1155 800L1155 779L1284 771L1305 749L1235 736L1186 752Z');
+
+    // 石柱与栏杆之间留有透明洞，海水能从每个立柱间隙连续通过。
+    plane('terrace',23,stone,[0,0,1536,1024],
+      'M0 0H312Q260 176 244 325Q240 392 275 454Q267 480 248 484Q247 504 206 522Q190 618 162 664L143 656V718L155 732L150 744L170 753V771L184 775Q842 760 1536 895V1024H0Z',
+      (u,v,r,g,b)=>{
+        if(u<202 || v<811) return 1;
+        // 石材为暖色，穿过栏杆的海光为高饱和青色。
+        return 1-(Math.min(g-r,b-r)-10)/24;
+      });
+    plane('column-vines',25,original,[0,0,220,804],
+      'M0 0H184L100 117L90 223L46 266L78 360L46 470L69 622L48 690L107 764L0 773Z',
+      (u,v,r,g,b)=>Math.min((g-b+4)/12,(g-r+17)/18));
+    plane('canopy',31,original,[108,0,656,159],
+      'M108 0H764V159H363L315 80L296 78L260 113L198 80Z',
+      (u,v,r,g,b)=>Math.min((Math.max(r,g)-b+2)/18,(g-r+48)/22));
+    plane('chime',38,original,[252,0,153,415],
+      'M298 0L307 0L305 95L312 112L307 120L306 123C343 125 363 178 335 195L311 201L307 212L314 222L310 233Q343 305 400 369L381 359L346 327Q369 377 368 411L350 395L349 372L324 364Q305 335 307 287L299 244L302 231L298 215L301 199Q256 200 256 162Q261 123 300 123Z');
+    plane('hydrangeas',40,original,[0,698,338,326],
+      'M0 698L54 718L85 784L148 780L151 708L338 709L330 797L250 847L277 892L257 944L262 977L301 1024H0Z',
+      (u,v,r,g,b)=>{
+        const leaf=Math.min((g-b-5)/12,(g-r+31)/20);
+        const flower=Math.min((b-r-7)/16,(b-g-5)/9);
+        if(u<73&&v>778 || u<182&&v>926 || u>100&&u<229&&v>869&&v<918) return 1;
+        return v<817 ? leaf : Math.max(leaf,flower);
+      });
+    plane('right-vines',36,original,[1290,770,246,126],
+      'M1290 846L1330 810L1427 817L1473 770L1536 790V896Z',
+      (u,v,r,g,b)=>Math.min((g-b+2)/14,(g-r+42)/25));
+    viewport.classList.add('ready');
+  }
+  let loaded=false, failed=false;
+  function prepare(){
+    if(loaded) return;
+    loaded=true;
+    buildScene().catch(e=>{
+      failed=true;
+      world.replaceChildren();
+      button.disabled=true;
+      button.title='分层素材加载失败，已使用原画';
+      button.setAttribute('aria-pressed','false');
+      console.warn('海湾景深',e.message);
+    });
+  }
   const button = document.createElement('button');
   button.className = 'bay-toggle hbtn';
-  button.setAttribute('aria-label','海景 3D 卡片');
+  button.setAttribute('aria-label','海景分层视差');
   button.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 2 22 7.5V17L12 22 2 17V7.5ZM2 7.5 12 13 22 7.5M12 13V22"/></svg>3D';
   if (lobby) document.querySelector('.ff-clock').before(button);
   else document.querySelector('#setBtn').before(button);
@@ -151,9 +256,7 @@
   let x=0,y=0,dx=0,dy=0,raf=0,time=0,active=false;
   const clamp = n=>Math.max(-1,Math.min(1,n));
   function paint() {
-    card.style.transform = 'rotateX('+(-y*4.1)+'deg) rotateY('+(x*5.3)+'deg)';
-    glow.style.transform = 'translate3d('+(-x*39)+'%,'+(-y*28)+'%,9px)';
-    glow.style.opacity = String(Math.min(.68,Math.hypot(x,y)*.58));
+    camera.style.perspectiveOrigin=(768+x*200)+'px '+(512+y*120)+'px';
   }
   function frame(now) {
     const step = 1-Math.exp(-Math.min(50,now-time)/92);
@@ -173,11 +276,13 @@
     }
   }
   function sync() {
+    if(failed) return;
     const custom=bg?.classList.contains('on');
     const on=enabled && !reduced.matches && !custom && (!lobby || body.classList.contains('at-home'));
     button.disabled=reduced.matches || !!custom;
     button.setAttribute('aria-pressed',String(on));
-    button.title=custom?'自选背景保留原有位置':reduced.matches?'系统已开启减少动态效果':on?'关闭海景 3D 卡片':'开启海景 3D 卡片';
+    button.title=custom?'自选背景保留原有位置':reduced.matches?'系统已开启减少动态效果':on?'关闭海景分层视差':'开启海景分层视差';
+    if(on) prepare();
     body.classList.toggle('bay-on',on);
     active=on && !document.hidden && !document.querySelector('dialog[open],#setMask.on,#ffDock:popover-open');
     if (!on || document.hidden){
