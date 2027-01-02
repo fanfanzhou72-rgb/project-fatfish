@@ -23,7 +23,7 @@ const DEFAULTS = {
   port: 8081,
   onebotUrl: "http://127.0.0.1:3000",
   napcatWebui: "http://127.0.0.1:6099/webui",
-  napcatBoot: "",                 // 可选：NapCat 独立版启动器或启动脚本绝对路径（留空 = 自动找常见位置）
+  napcatBoot: "",                 // 可选：NapCat 独立版启动器或启动脚本绝对路径（留空时由面板引导选择）
   allowUsers: "",
   allowGroups: "",
   groupRequireAt: true,
@@ -62,7 +62,7 @@ function writeStatus() {
     require("node:fs").writeFileSync(STATUS_PATH, JSON.stringify({
       ts: Date.now(),
       enabled: !!cfg.enabled,
-      listening: !!server,
+      listening: !!server?.listening, connectStep, connectError, bootPending,
       port: Number(cfg.port) || 8081,
       onebotUrl: baseUrl(),
       onebotOk: !!onebotOk,
@@ -103,12 +103,13 @@ async function refreshLogin() {
       signal: AbortSignal.timeout(5000),
     });
     const j = await r.json();
-    if (j && j.status === "ok" && j.data) {
+    if (j && j.status === "ok" && Number(j.data?.user_id)>0) {
       const was = onebotOk;
       onebotOk = true;
       selfQQ = String(j.data.user_id || "");
       selfNick = String(j.data.nickname || "");
       lastErr = "";
+      if (connectStep==="login") connectStep="ready";
       if (!was) log("NapCat 已连上：" + selfQQ + " / " + selfNick);
       writeStatus();
       return true;
@@ -125,7 +126,7 @@ async function refreshLogin() {
 function armLoginPoll() {
   if (!api) return;
   if (timer) { try { clearTimeout(timer); } catch (e) {} timer = null; }
-  const d = onebotOk ? 30000 : 10000;
+  const d = onebotOk ? 30000 : (connectStep==="login" ? 3000 : 10000);
   timer = setTimeout(function () {
     void refreshLogin().then(async function () { napcatOk = await napcatAlive(); if (!onebotOk) noteOffline(); writeStatus(); armLoginPoll(); });
   }, d);
@@ -140,14 +141,11 @@ async function napcatAlive() {
 }
 function napcatBootPath() {
   const fsx = require("node:fs"), p = require("node:path");
-  const cands = [];
-  if (cfg.napcatBoot) return String(cfg.napcatBoot).trim();
-  cands.push("D:\\新建文件夹 (2)\\_napcat\\shell\\一键启动.bat");
-  cands.push("D:\\qqnapcat\\一键启动.bat");
-  cands.push("D:\\新建文件夹 (2)\\_napcat\\shell\\launcher-win10.bat");
-  for (const c of cands) { try { if (c && fsx.existsSync(c)) return c; } catch (e) {} }
+  const file=String(cfg.napcatBoot || "").trim();
+  if (file && p.isAbsolute(file) && fsx.statSync(file,{throwIfNoEntry:false})?.isFile()) return file;
   return "";
 }
+let connectStep="", connectError="";
 let napcatOk = false, bootPending = false;
 
 function noteOffline() {
@@ -490,6 +488,7 @@ function startServer() {
 }
 
 async function reloadConfig() {
+  connectStep="";connectError="";
   try { cfg = Object.assign({}, DEFAULTS, await api.config.get()); } catch (e) { warn("读配置失败：" + e.message); }
   if (cfg.enabled) startServer(); else stopServer();
   writeStatus();
@@ -551,6 +550,7 @@ async function handleMenu(id) {
     return;
   }
   if (id === "toggle") {
+    connectStep="";connectError="";
     const enabled = !cfg.enabled;
     cfg.enabled = enabled;
     if (!enabled) stopServer();
@@ -576,45 +576,87 @@ async function handleMenu(id) {
     log("打开 NapCat 扫码登录页：" + cfg.napcatWebui);
     return;
   }
-  if (id === "startnapcat") {
+  if (id === "startnapcat" || id === "connect") {
     if (bootPending) return;
     bootPending = true;
+    const connect=id==="connect";
+    const epoch=generation;
+    let created=null;
+    connectStep="checking";connectError="";writeStatus();
     try {
-      if (await napcatAlive()) {
-        napcatOk = true; writeStatus();
-        await api.notify({ title: "QQ 接入", body: "NapCat 已运行，可直接点「QQ 扫码登录」。" });
+      const next=Object.assign({}, DEFAULTS, await api.config.get());
+      if(epoch!==generation) return;
+      cfg=next;
+      const logged=connect && await refreshLogin();
+      napcatOk=logged ? napcatOk : await napcatAlive();
+      const wasRunning=napcatOk;
+      if (!logged && !napcatOk) {
+        if(epoch!==generation) return;
+        connectStep="starting";writeStatus();
+        const file = napcatBootPath(), path = require("node:path");
+        if (!file) { connectStep="missing"; throw new Error("未找到 NapCat，请选择独立版 NapCatWinBootMain.exe。"); }
+        if (!path.isAbsolute(file) || !require("node:fs").statSync(file, { throwIfNoEntry: false })?.isFile())
+          throw new Error("请检查 qq-bridge.napcatBoot，找不到启动文件：" + file);
+        const exe = /^NapCatWinBootMain\.exe$/i.test(path.basename(file));
+        if (!exe && !/\.(bat|cmd)$/i.test(file)) throw new Error("请选择 NapCatWinBootMain.exe 或 bat/cmd 启动脚本");
+        const cwd = path.dirname(file);
+        const child = require("node:child_process").spawn(exe ? file : "cmd.exe",
+          exe ? [] : ["/d", "/v:off", "/c", '"%FATFISH_NAPCAT_SCRIPT%"'],
+          { cwd, detached: true, stdio: "ignore", windowsHide: true,
+            ...(exe ? {} : { windowsVerbatimArguments: true, env: { ...process.env, FATFISH_NAPCAT_SCRIPT: file } }) });
+        await new Promise((resolve, reject) => {
+          child.once("error", reject);
+          child.once("spawn", resolve);
+        });
+        child.unref();
+        log("启动 NapCat：" + file);
+        const deadline=Date.now()+45000;
+        while(Date.now()<deadline && epoch===generation) {
+          await sleep(1000);
+          if(await napcatAlive()){napcatOk=true;break;}
+          if(connect && await refreshLogin())break;
+        }
+        if(epoch!==generation) return;
+        if(!napcatOk && !(connect && onebotOk))throw new Error("45 秒内没有检测到服务，请重新选择启动器或检查 WebUI 端口。");
+      }
+      if(epoch!==generation) return;
+      if(!connect){
+        connectStep="";
+        await api.notify({title:"QQ 接入",body:wasRunning?"NapCat 已运行":"NapCat 已就绪"});
         return;
       }
-      const file = napcatBootPath(), path = require("node:path");
-      if (!path.isAbsolute(file) || !require("node:fs").statSync(file, { throwIfNoEntry: false })?.isFile())
-        throw new Error("请检查 qq-bridge.napcatBoot，找不到启动文件：" + file);
-      const exe = /^NapCatWinBootMain\.exe$/i.test(path.basename(file));
-      if (!exe && !/\.(bat|cmd)$/i.test(file)) throw new Error("请选择 NapCatWinBootMain.exe 或 bat/cmd 启动脚本");
-      const cwd = path.dirname(file);
-      const child = require("node:child_process").spawn(exe ? file : "cmd.exe",
-        exe ? [] : ["/d", "/v:off", "/c", '"%FATFISH_NAPCAT_SCRIPT%"'],
-        { cwd, detached: true, stdio: "ignore", windowsHide: true,
-          ...(exe ? {} : { windowsVerbatimArguments: true, env: { ...process.env, FATFISH_NAPCAT_SCRIPT: file } }) });
-      await new Promise((resolve, reject) => {
-        child.once("error", reject);
-        child.once("spawn", resolve);
-      });
-      child.unref();
-      log("启动 NapCat：" + file);
-      for (let i = 0; i < 20; i++) {
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        if (await napcatAlive()) {
-          napcatOk = true; writeStatus();
-          await api.notify({ title: "QQ 接入", body: "NapCat 已就绪，请点「QQ 扫码登录」。" });
-          return;
-        }
+      if(!server?.listening){
+        startServer();
+        const pending=created=server;
+        if(!pending) throw new Error("上报端口无效");
+        await new Promise((resolve,reject)=>{
+          pending.once("listening",resolve);
+          pending.once("close",()=>reject(new Error("接入已取消")));
+          pending.once("error",e=>reject(new Error("上报端口 "+cfg.port+" 无法监听（"+e.code+"），请检查端口占用。")));
+        });
+        if(server!==pending)return;
       }
-      throw new Error("WebUI 仍未就绪，请检查启动目录和 WebUI 端口");
+      const active=generation;
+      await api.config.set({enabled:true});
+      if(active!==generation)return;
+      cfg.enabled=true;
+      const online=logged || await refreshLogin();
+      if(active!==generation)return;
+      if (!online) {
+        const u=new URL(cfg.napcatWebui);
+        if(!["http:","https:"].includes(u.protocol)) throw new Error("请检查 WebUI 地址");
+        if (!cfg.napcatBoot || !/NapCatWinBootMain\.exe$/i.test(cfg.napcatBoot)) openUrl(u.href);
+      }
+      connectStep=online?"ready":"login";
+      armLoginPoll();
     } catch (e) {
-      const body = "启动 NapCat 失败：" + String(e.message || e);
-      warn(body);
-      try { await api.notify({ title: "QQ 接入", body }); } catch {}
-    } finally { bootPending = false; }
+      if(connectStep!=="missing")connectStep="error";
+      connectError=String(e.message||e);
+      if(created && server===created)stopServer();
+      if(connect && !server?.listening)cfg.enabled=false;
+      warn(connectError);
+      try { await api.notify({title:"QQ 接入",body:connectError}); } catch {}
+    } finally {bootPending=false;writeStatus();}
     return;
   }
   if (id === "openconfig") { await openConfigFile(); return; }
@@ -648,6 +690,7 @@ module.exports = {
       await api.menu.register([
         { id: "status", label: "QQ 接入 · 查看状态" },
         { id: "toggle", label: "QQ 接入 · 开关" },
+        { id: "connect", label: "一键接入 QQ" },
         { id: "login", label: "QQ 扫码登录（打开 NapCat 网页）" },
         { id: "startnapcat", label: "QQ 接入 · 启动 NapCat" },
         { id: "test", label: "QQ 接入 · 发测试消息" },

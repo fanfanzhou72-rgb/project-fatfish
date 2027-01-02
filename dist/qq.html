@@ -72,7 +72,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
   <div class="rowhead">
     <div>
       <h1>QQ 接入</h1>
-      <div class="sub">扫码登录后，在下方选择允许回复的好友和群聊。</div>
+      <div class="sub">首次使用需要 NapCat 独立版。登录后只回复白名单中的好友和群。</div>
     </div>
     <div style="display:flex;gap:8px;align-items:center">
       <span id="st" class="pill off">读取中…</span>
@@ -83,8 +83,14 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
   <div class="cols" style="margin-top:16px">
     <div>
       <div class="box">
-        <div class="bt">账号与连接</div>          <button class="btn pri" data-act="menu" data-label="QQ 扫码登录">QQ 扫码登录</button>
+        <div class="bt">账号与连接</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn pri" id="join" data-act="connect">一键接入 QQ</button>
+          <button class="btn" data-act="launcher">选择启动器</button>
+        </div>
+        <p id="progress" role="status" style="line-height:1.6;font-size:14px">正在检查连接…</p>
 
+        <img id="loginQR" hidden alt="请用机器人账号的手机 QQ 扫码" style="width:210px;max-width:100%;margin:0 auto 14px;padding:10px;background:white;border-radius:12px;image-rendering:pixelated">
         <div class="kv"><span class="k">插件</span><span class="v" id="v-plug">—</span></div>
         <div class="kv"><span class="k">登录 QQ</span><span class="v" id="v-qq">—</span></div>
         <div class="kv"><span class="k">白名单</span><span class="v" id="v-allow">—</span></div>
@@ -100,7 +106,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
         <div class="acts">
           <button class="btn" data-act="menu" data-label="查看状态">查看状态</button>
           <button class="btn" data-act="menu" data-label="QQ 接入 · 开关">开 / 关</button>
-          <button class="btn pri" data-act="menu" data-label="启动 NapCat">启动 NapCat</button>
+          <button class="btn" data-act="menu" data-label="QQ 扫码登录">打开登录页</button>
           <button class="btn" data-act="menu" data-label="发测试消息">发测试消息</button>
           <button class="btn" data-act="menu" data-label="打开配置文件">打开配置文件</button>
           <button class="btn" data-act="menu" data-label="重读配置">重读配置</button>
@@ -204,9 +210,26 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     $('v-ob').textContent = rs
       ? ((S.cfg.onebotUrl || rs.onebotUrl || '—') + (rs.onebotOk ? ' · 已连' : ' · 未连上' + (rs.lastErr ? '（' + String(rs.lastErr).slice(0, 40) + '）' : '')))
       : ((S.cfg.onebotUrl || '—') + (d.online ? ' · 已连' : ' · 未连上'));
-    $('v-qq').textContent = (rs && rs.selfQQ) ? (rs.selfQQ + (rs.selfNick ? ' / ' + rs.selfNick : '')) : (d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）'));
-    $('v-webui').textContent = (S.cfg.napcatWebui || '—') + (rs ? (rs.napcatOk ? ' · 在线' : ' · 没启动（点「启动 NapCat」）') : '');
+    $('v-qq').textContent = rs && !rs.onebotOk ? '等待登录或连接' : (rs && rs.selfQQ) ? (rs.selfQQ + (rs.selfNick ? ' / ' + rs.selfNick : '')) : (d.online ? (d.uin + ' / ' + d.nick) : (d.ready && d.ready.login && d.ready.login !== '?' ? d.ready.login : '未登录（点「QQ 扫码登录」）'));
+    $('v-webui').textContent = (S.cfg.napcatWebui || '—') + (rs ? (rs.napcatOk ? ' · 在线' : ' · 未连接') : '');
     var u = list(S.cfg.allowUsers), g = list(S.cfg.allowGroups);
+    var qr=$('loginQR');
+    if(qs?.qr && rs && !rs.onebotOk) {
+      if(qr.src!==qs.qr) qr.src=qs.qr;
+      qr.hidden=false;qr.style.display='block';
+    } else {qr.hidden=true;qr.style.display='none';qr.removeAttribute('src');}
+    var ready=rs && rs.listening && rs.enabled && rs.onebotOk;
+    var phase=rs && rs.connectStep;
+    var progress=rs && rs.connectError;
+    if(ready) progress='已连接 QQ '+rs.selfQQ+'。'+(!u.length&&!g.length?'请填写私聊或群白名单并保存，当前不会自动回复。':'已启用白名单。');
+    else if(phase==='checking') progress='正在检查 QQ 登录状态…';
+    else if(phase==='starting') progress='正在启动 NapCat，首次启动最多等待 45 秒…';
+    else if(phase==='login') progress=qs?.qr?'请用机器人账号的手机 QQ 扫码并确认登录。':'等待登录。没有二维码可点「打开登录页」。已登录仍未连接，请检查 OneBot HTTP 服务和上报地址。';
+    if(!S.joining) {
+      $('join').disabled=!!(rs&&rs.bootPending);
+      $('join').textContent=ready?'重新检查连接':phase==='missing'?'选择启动器并接入':rs&&rs.bootPending?'正在连接…':'一键接入 QQ';
+      $('progress').textContent=progress || (rs&&rs.onebotOk?'QQ 已登录，点击接入即可开启接收。':'自动启动 NapCat 并打开登录页。首次使用请选择 NapCatWinBootMain.exe。');
+    }
     $('v-allow').textContent = '私聊 ' + (u.length ? u.join(', ') : '（空）') + ' · 群 ' + (g.length ? g.join(', ') : '（空）') + (S.cfg.groupRequireAt === false ? '' : ' · 群要 @');
     $('v-queue').textContent = rs
       ? (rs.queue + ' 条排队 · ' + (rs.busy ? '处理中' : '空闲') + ' · 收 ' + (rs.recvCount || 0) + ' / 发 ' + (rs.sentCount || 0) + ' · 最近收 ' + hms(rs.lastRecv) + ' · 最近发 ' + hms(rs.lastSent) + (rs.lastTest ? (' · 测试 ' + hms(rs.lastTest.t) + ' ' + (rs.lastTest.ok ? '成功' : '失败') + ' → ' + rs.lastTest.who) : ''))
@@ -243,11 +266,44 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
     setTimeout(function () { load(); }, 700);
   }
 
+  async function join(pick) {
+    if(S.joining || $('join').disabled) return;
+    if(S.dirty){toast('请先保存设置，避免覆盖未保存的修改');return;}
+    S.joining=true;$('join').disabled=true;
+    $('progress').textContent='正在检查 QQ 连接…';
+    try {
+      if(!S.plug || !S.plug.enabled || !['started','running'].includes(S.plug.status)){
+        var enabled=await P.enable('qq-bridge');
+        if(!enabled.ok)throw Error(enabled.error||'QQ 插件启动失败');
+      }
+      for(var pass=0;pass<2;pass++){
+        if(pick){
+          var f=await P.chooseQQLauncher();
+          if(!f.ok){toast(f.canceled?'已取消选择':f.error);break;}
+        }
+        var it=await findMenu('一键接入 QQ');
+        if(!it)throw Error('未找到一键接入，请重启桌宠并检查插件版本');
+        var t=Date.now(), result=await C.menuClick(it.id);
+        if(!result || !result.ok)throw Error(result?.error||'未能启动接入');
+        var step='';
+        for(var i=0;i<80;i++){
+          await new Promise(function(done){setTimeout(done,180)});
+          var r=(await P.qqStatus()).status;
+          if(!r || r.ts<t || !r.connectStep)continue;
+          step=r.connectStep;
+          if(!r.bootPending || step==='starting')break;
+        }
+        if(step!=='missing'||pick) break;
+        pick=true;
+      }
+    } finally {S.joining=false;$('join').disabled=false;await load();}
+  }
   document.addEventListener('click', async function (ev) {
     var b = ev.target && ev.target.closest ? ev.target.closest('[data-act]') : null;
     if (!b) return;
     var a = b.getAttribute('data-act');
     try {
+      if (a === 'connect'||a === 'launcher') {await join(a==='launcher');return;}
       if (a === 'refresh' || a === 'reload') { S.dirty = false; await load(); if (a === 'reload') toast('已重新读取配置'); return; }
       if (a === 'menu') { b.disabled = true; await menuAct(b.getAttribute('data-label')); b.disabled = false; return; }
       if (a === 'save') {
@@ -276,7 +332,7 @@ input[type=checkbox]{accent-color:#8b7bff;width:15px;height:15px}
   document.addEventListener('input', function (ev) { if (ev.target && /^f-/.test(ev.target.id || '')) S.dirty = true; });
 
   load();
-  setInterval(function () { if (!S.dirty) load(); else loadLogs(); }, 4000);
+  setInterval(function () { if(!S.joining) load(); }, 4000);
 })();
 </script>
 </body>

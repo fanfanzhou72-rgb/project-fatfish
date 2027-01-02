@@ -11,7 +11,8 @@ fs.mkdirSync(path.join(temp, "大肥鱼桌宠"));
 process.on("exit", () => fs.rmSync(temp, {recursive:true, force:true}));
 const boot = path.join(temp, "NapCatWinBootMain.exe");
 fs.writeFileSync(boot, "");
-let online = false, starts = 0;
+let online = false, starts = 0, logged=true, opened=0;
+require("node:child_process").execFile=(file,args,cb)=>{opened++; cb(null);};
 const notices = [];
 require("node:child_process").spawn = (file, args, opts) => {
   starts++;
@@ -34,7 +35,7 @@ const mockOneBot = http.createServer(function (req, res) {
   req.on("data", function (c) { b += c; });
   req.on("end", function () {
     if (req.url === "/webui") { res.writeHead(online ? 200 : 404); return res.end(); }
-    if (req.url === "/get_login_info") return jres(res, { status: "ok", data: { user_id: 333, nickname: "测试机器人" } });
+    if (req.url === "/get_login_info") return jres(res, logged ? { status: "ok", data: { user_id: 333, nickname: "测试机器人" } } : {status:"failed"});
     if (req.url === "/send_private_msg" || req.url === "/send_group_msg") {
       sent.push({ url: req.url, body: JSON.parse(b) });
       return jres(res, { status: "ok", retcode: 0 });
@@ -140,6 +141,28 @@ function ok(cond, msg) { console.log((cond ? "  PASS " : "  FAIL ") + msg); if (
   await waitUntil(() => notices.some(s => s.includes("NapCat 已运行")));
   ok(starts === 1 && notices.some(s => s.includes("NapCat 已运行")), "已在线不再启动");
 
+  const status=()=>JSON.parse(fs.readFileSync(path.join(temp,"大肥鱼桌宠","qq-bridge-status.json"),"utf8"));
+  const before=sent.length;
+  eventCb("menu",{id:"toggle"});
+  await waitUntil(()=>!cfg.enabled);
+  logged=false;online=false;cfg.napcatBoot="";
+  eventCb("menu",{id:"connect"});
+  await waitUntil(()=>status().connectStep==="missing"&&!status().bootPending);
+  ok(!cfg.enabled && starts===1,"无启动器时引导选择，不误开接收");
+  cfg.napcatBoot=boot;
+  eventCb("menu",{id:"connect"});eventCb("menu",{id:"connect"});
+  await waitUntil(()=>status().connectStep==="login"&&!status().bootPending);
+  ok(starts===2 && opened===0 && cfg.enabled && status().listening,"一次启动并进入面板扫码，自动开启接收");
+  logged=true;
+  eventCb("menu",{id:"connect"});
+  await waitUntil(()=>status().connectStep==="ready"&&!status().bootPending);
+  ok(status().onebotOk && starts===2 && opened===0 && sent.length===before,"已登录复用，不重复打开或发消息");
+  eventCb("menu",{id:"toggle"});
+  await waitUntil(()=>!cfg.enabled);
+  cfg.port=3999;
+  eventCb("menu",{id:"connect"});
+  await waitUntil(()=>status().connectStep==="error"&&!status().bootPending);
+  ok(!cfg.enabled && !status().listening && status().connectError.includes("3999"),"端口冲突时给出明确提示且不误报在线");
   await plugin.stop();
   mockOneBot.close();
   console.log(fails === 0 ? "ALL PASS" : ("FAILS: " + fails));

@@ -7,9 +7,10 @@
 //
 // 插件本体不在这里：它们在各自的 utilityProcess 里跑，这里只是宿主侧的门房。
 
-import { ipcMain, app, Notification, shell } from "electron";
+import { ipcMain, app, Notification, shell, dialog } from "electron";
 import path from "node:path";
 import fs from "node:fs";
+import { loginImage } from "../qq-qr.mjs";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -529,9 +530,25 @@ export async function installPlugins(opts = {}) {
     }));
 
     // QQ 接入的实时状态（插件写的 qq-bridge-status.json）
-    ipcMain.handle("qq:status", wrap(async () => {
+    ipcMain.handle("qq:launcher", wrap(async () => {
+      const pick = await dialog.showOpenDialog({
+        title:"选择可信的 NapCat 独立版启动器 NapCatWinBootMain.exe",
+        properties:["openFile"],filters:[{name:"NapCatWinBootMain.exe",extensions:["exe"]}]
+      });
+      if(pick.canceled || !pick.filePaths.length)return {ok:false,canceled:true};
+      const file=pick.filePaths[0];
+      if(!/^NapCatWinBootMain\.exe$/i.test(path.basename(file)))return {ok:false,error:"请选择 NapCatWinBootMain.exe，不能选择 QQ.exe"};
+      conf.set("qq-bridge",{napcatBoot:file});
+      return {ok:true};
+    }));
+    ipcMain.handle("qq:status", wrap(async (event) => {
       const p = path.join(app.getPath("userData"), "qq-bridge-status.json");
-      try { const j = JSON.parse(fs.readFileSync(p, "utf8")); return { ok: true, status: j, file: p }; }
+      try {
+        const j = JSON.parse(fs.readFileSync(p, "utf8"));
+        const qr = event.senderFrame?.url==="app://local/qq.html" && j.connectStep==="login"
+          ? loginImage(conf.get("qq-bridge").napcatBoot, j) : null;
+        return { ok:true, status:j, file:p, qr };
+      }
       catch (e) { return { ok: false, error: String(e && e.message ? e.message : e), file: p }; }
     }));
 

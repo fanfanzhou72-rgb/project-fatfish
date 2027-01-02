@@ -2574,7 +2574,10 @@ if (gotLock) {
 
       setTimeout(() => {
         pluginSection.boot()
-          .then((r) => console.log("[pet-main] 插件系统就绪 · 扫描", JSON.stringify(r && r.scan)))
+          .then((r) => {
+            console.log("[pet-main] 插件系统就绪 · 扫描", JSON.stringify(r && r.scan));
+            if(process.argv.includes("--qq-panel")) openQQPanel();
+          })
           .catch((e) => console.error("[pet-main] 插件系统启动失败", String(e)));
         refreshTrayMenu();
       }, 400);
